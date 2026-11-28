@@ -84,7 +84,16 @@ function enquiryToValues(enquiry: Enquiry): EnquiryFormValues {
       enquiry.demoStatus) as EnquiryFormValues["demoStatus"],
     demo_date: (raw.demo_date ?? enquiry.demo_date ?? "").split("T")[0],
     comment: enquiry.comment ?? "",
+    assignedTo: enquiry.assigned_to ?? "",
   };
+}
+
+/** Radix Select can't hold "", so "not assigned" goes through this value. */
+const NOT_ASSIGNED = "__none__";
+
+export interface AssigneeOption {
+  value: string; // user id
+  label: string; // user name
 }
 
 interface EnquiryFormDialogProps {
@@ -95,6 +104,8 @@ interface EnquiryFormDialogProps {
   /** Master ENQUIRY course names */
   courseOptions: string[];
   coursesLoading: boolean;
+  /** Staff on the Assigned To list */
+  assigneeOptions: AssigneeOption[];
   onSubmit: (values: EnquiryFormValues) => void;
   isPending: boolean;
 }
@@ -110,6 +121,7 @@ export function EnquiryFormDialog({
   enquiry,
   courseOptions,
   coursesLoading,
+  assigneeOptions,
   onSubmit,
   isPending,
 }: EnquiryFormDialogProps) {
@@ -126,6 +138,7 @@ export function EnquiryFormDialog({
           enquiry={enquiry}
           courseOptions={courseOptions}
           coursesLoading={coursesLoading}
+          assigneeOptions={assigneeOptions}
           onSubmit={onSubmit}
           onCancel={() => onOpenChange(false)}
           isPending={isPending}
@@ -139,6 +152,7 @@ interface EnquiryFormProps {
   enquiry: Enquiry | null;
   courseOptions: string[];
   coursesLoading: boolean;
+  assigneeOptions: AssigneeOption[];
   onSubmit: (values: EnquiryFormValues) => void;
   onCancel: () => void;
   isPending: boolean;
@@ -148,6 +162,7 @@ function EnquiryForm({
   enquiry,
   courseOptions,
   coursesLoading,
+  assigneeOptions,
   onSubmit,
   onCancel,
   isPending,
@@ -167,6 +182,18 @@ function EnquiryForm({
       ? [...courseOptions, current]
       : courseOptions;
   }, [courseOptions, enquiry?.course]);
+
+  // Keep the current assignee selectable even if they were since removed
+  // from the Assigned To list.
+  const formAssigneeOptions = useMemo(() => {
+    const current = enquiry?.assigned_to;
+    return current && !assigneeOptions.some((o) => o.value === current)
+      ? [
+          ...assigneeOptions,
+          { value: current, label: enquiry?.assigned_to_name ?? "Removed user" },
+        ]
+      : assigneeOptions;
+  }, [assigneeOptions, enquiry?.assigned_to, enquiry?.assigned_to_name]);
 
   return (
     <form
@@ -282,6 +309,27 @@ function EnquiryForm({
         <div className="space-y-1">
           <Label>Demo Date</Label>
           <Input type="date" {...form.register("demo_date")} />
+        </div>
+        <div className="space-y-1">
+          <Label>Assigned To</Label>
+          <Select
+            value={form.watch("assignedTo") || NOT_ASSIGNED}
+            onValueChange={(v) =>
+              form.setValue("assignedTo", v === NOT_ASSIGNED ? "" : v)
+            }
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Not assigned" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NOT_ASSIGNED}>Not assigned</SelectItem>
+              {formAssigneeOptions.map((o) => (
+                <SelectItem key={o.value} value={o.value}>
+                  {o.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </div>
       <div className="flex justify-end gap-2">

@@ -21,6 +21,20 @@ export function formatDate(dateString: string | number | null | undefined): stri
   }).format(date);
 }
 
+/** Compact date for dense tables, e.g. "23 Nov 26". */
+export function formatShortDate(
+  dateString: string | number | null | undefined,
+): string {
+  if (dateString === null || dateString === undefined || dateString === '') return '';
+  const date = new Date(dateString);
+  if (isNaN(date.getTime())) return String(dateString);
+  return new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: '2-digit',
+  }).format(date);
+}
+
 export function formatPhone(phone: string): string {
   if (phone.length === 10) {
     return `${phone.slice(0, 5)}-${phone.slice(5)}`;

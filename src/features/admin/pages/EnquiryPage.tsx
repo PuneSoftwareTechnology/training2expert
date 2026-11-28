@@ -31,7 +31,12 @@ import {
 } from "@/components/ui/dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { HtmlCodeEditor } from "@/components/ui/html-code-editor";
 import {
   AlertDialog,
@@ -50,10 +55,13 @@ import { PageTransition } from "@/components/animations/PageTransition";
 import { FilterActions } from "@/components/ui/filter-actions";
 
 import type { EnquiryFormValues } from "../schemas/enquiry.schema";
-import { EnquiryFormDialog } from "../components/EnquiryFormDialog";
+import {
+  EnquiryFormDialog,
+  type AssigneeOption,
+} from "../components/EnquiryFormDialog";
 import { adminService } from "@/services/admin.service";
 import { getErrorMessage } from "@/services/api";
-import { formatDate } from "@/utils/format";
+import { formatDate, formatShortDate } from "@/utils/format";
 import {
   INSTITUTES,
   LEAD_STATUSES,
@@ -176,11 +184,6 @@ function wrapLine(text: string, limit: number): string {
 /** Radix Select can't hold "", so clearing the field goes through this value. */
 const CLEAR_ASSIGNEE = "__clear__";
 
-interface AssigneeOption {
-  value: string; // user id
-  label: string; // user name
-}
-
 /**
  * Inline Assigned To picker. Anyone on the enquiry sheet can set or clear it.
  * Someone since removed from the Assignee list still shows on rows they hold.
@@ -236,6 +239,47 @@ const AssigneeCell = memo(function AssigneeCell({
     </Select>
   );
 });
+
+/** Truncated cell text that shows the full value in a tooltip on hover. */
+function TruncatedText({ text, maxWidth }: { text: string; maxWidth: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="block truncate" style={{ maxWidth }}>
+          {text}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{text}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** Email as an icon: hover shows the address, click copies it. */
+function EmailIcon({ email }: { email: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          onClick={() =>
+            navigator.clipboard
+              .writeText(email)
+              .then(() => toast.success("Email copied"))
+              .catch(() => toast.error("Could not copy email"))
+          }
+          aria-label={`Copy email ${email}`}
+          className="flex h-7 w-7 items-center justify-center rounded-md text-sky-600 hover:bg-sky-50"
+        >
+          <Mail className="h-4 w-4" />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>
+        {email}
+        <span className="block opacity-70">Click to copy</span>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
 
 function exportEnquiriesCsv(items: Enquiry[]) {
   const headers = [
@@ -323,9 +367,6 @@ export default function EnquiryPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [searchText, setSearchText] = useState("");
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(
-    () => new Set(),
-  );
   const [emailDialog, setEmailDialog] = useState(false);
   const [emailTargetIds, setEmailTargetIds] = useState<string[]>([]);
   const [emailSubject, setEmailSubject] = useState("");
@@ -384,9 +425,21 @@ export default function EnquiryPage() {
     setDialogOpen(false);
   };
 
+  // Assigned To has its own endpoint, so create/update save it as a second call.
   const createMutation = useMutation({
-    mutationFn: (data: EnquiryFormValues) =>
-      adminService.createEnquiry(data as Omit<Enquiry, "id">),
+    mutationFn: async ({
+      data,
+      assignedTo,
+    }: {
+      data: EnquiryFormValues;
+      assignedTo: string | null;
+    }) => {
+      const row = await adminService.createEnquiry(
+        data as Omit<Enquiry, "id">,
+      );
+      if (assignedTo) await adminService.setEnquiryAssignee(row.id, assignedTo);
+      return row;
+    },
     onSuccess: () => {
       invalidateAndClose();
       toast.success("Enquiry created");
@@ -395,13 +448,25 @@ export default function EnquiryPage() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       id,
       data,
+      assignedTo,
     }: {
       id: string;
       data: Partial<EnquiryFormValues>;
-    }) => adminService.updateEnquiry(id, data as Partial<Enquiry>),
+      /** undefined = unchanged */
+      assignedTo?: string | null;
+    }) => {
+      const row = await adminService.updateEnquiry(
+        id,
+        data as Partial<Enquiry>,
+      );
+      if (assignedTo !== undefined) {
+        await adminService.setEnquiryAssignee(id, assignedTo);
+      }
+      return row;
+    },
     onSuccess: () => {
       invalidateAndClose();
       toast.success("Enquiry updated");
@@ -507,7 +572,6 @@ export default function EnquiryPage() {
       setEmailTargetIds([]);
       setEmailSubject("");
       setEmailBody("");
-      setSelectedIds(new Set());
     },
     onError: (err) => toast.error(getErrorMessage(err)),
   });
@@ -521,29 +585,9 @@ export default function EnquiryPage() {
     setEmailDialog(true);
   }, []);
 
-  const toggleSelect = useCallback((id: string) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }, []);
-
-  const selectableIds = useMemo(
-    () => (data?.items ?? []).filter((e) => !!e.email).map((e) => e.id),
-    [data?.items],
-  );
-
-  const toggleAll = useCallback(() => {
-    if (!selectableIds.length) return;
-    setSelectedIds((prev) =>
-      prev.size === selectableIds.length ? new Set() : new Set(selectableIds),
-    );
-  }, [selectableIds]);
-
   const onSubmit = (values: EnquiryFormValues) => {
-    const { enquiry_date, demo_date, comment, ...rest } = values;
+    const { enquiry_date, demo_date, comment, assignedTo, ...rest } = values;
+    const assignee = assignedTo || null;
     const payload = {
       ...rest,
       enquiryDate: enquiry_date,
@@ -554,8 +598,15 @@ export default function EnquiryPage() {
       ? updateMutation.mutate({
           id: editingEnquiry.id,
           data: payload as unknown as Partial<EnquiryFormValues>,
+          assignedTo:
+            assignee === (editingEnquiry.assigned_to ?? null)
+              ? undefined
+              : assignee,
         })
-      : createMutation.mutate(payload as unknown as EnquiryFormValues);
+      : createMutation.mutate({
+          data: payload as unknown as EnquiryFormValues,
+          assignedTo: assignee,
+        });
   };
 
   const openEdit = useCallback((enquiry: Enquiry) => {
@@ -592,6 +643,14 @@ export default function EnquiryPage() {
   }, [data?.items, searchText]);
 
   const columns = useMemo<ColumnDef<Enquiry>[]>(() => [
+    {
+      id: "sno",
+      header: "n.",
+      cell: ({ row }) => (
+        <span className="font-medium text-center">{row.index + 1}</span>
+      ),
+      enableSorting: false,
+    },
     {
       id: "star",
       header: () => (
@@ -638,44 +697,15 @@ export default function EnquiryPage() {
       ),
     },
     {
-      id: "select",
-      header: () => (
-        <Checkbox
-          checked={
-            selectableIds.length > 0 &&
-            selectedIds.size === selectableIds.length
-          }
-          onCheckedChange={toggleAll}
-          aria-label="Select all"
-        />
-      ),
-      cell: ({ row }) => {
-        const e = row.original;
-        if (!e.email) return null;
-        return (
-          <Checkbox
-            checked={selectedIds.has(e.id)}
-            onCheckedChange={() => toggleSelect(e.id)}
-            aria-label="Select row"
-          />
-        );
-      },
-      enableSorting: false,
-    },
-    {
-      id: "sno",
-      header: "n.",
-      cell: ({ row }) => (
-        <span className="font-medium text-center">{row.index + 1}</span>
-      ),
-      enableSorting: false,
-    },
-    {
       accessorKey: "enquiry_date",
       header: ({ column }) => <SortableHeader column={column} title="Date" />,
       cell: ({ getValue }) => {
         const v = getValue<string>();
-        return v ? formatDate(v) : "-";
+        return (
+          <span className="whitespace-nowrap">
+            {v ? formatShortDate(v) : "-"}
+          </span>
+        );
       },
     },
     {
@@ -686,20 +716,15 @@ export default function EnquiryPage() {
       ),
     },
     { accessorKey: "phone", header: "Phone" },
-    // Email and Course are capped and truncated (full text on hover) so the
-    // wider columns to their right stay on screen.
+    // Email is an icon and Course is truncated, both with the full value in a
+    // tooltip, so more columns fit on screen.
     {
       accessorKey: "email",
       header: "Email",
+      enableSorting: false,
       cell: ({ getValue }) => {
         const v = getValue<string>();
-        return v ? (
-          <span className="block max-w-[150px] truncate" title={v}>
-            {v}
-          </span>
-        ) : (
-          "-"
-        );
+        return v ? <EmailIcon email={v} /> : "-";
       },
     },
     {
@@ -707,13 +732,7 @@ export default function EnquiryPage() {
       header: "Course",
       cell: ({ getValue }) => {
         const v = getValue<string>();
-        return v ? (
-          <span className="block max-w-[110px] truncate" title={v}>
-            {v}
-          </span>
-        ) : (
-          "-"
-        );
+        return v ? <TruncatedText text={v} maxWidth="110px" /> : "-";
       },
     },
     {
@@ -761,7 +780,11 @@ export default function EnquiryPage() {
       ),
       cell: ({ getValue }) => {
         const v = getValue<string>();
-        return v ? formatDate(v) : "-";
+        return (
+          <span className="whitespace-nowrap">
+            {v ? formatShortDate(v) : "-"}
+          </span>
+        );
       },
     },
     {
@@ -821,10 +844,6 @@ export default function EnquiryPage() {
       },
     },
   ], [
-    selectedIds,
-    selectableIds,
-    toggleAll,
-    toggleSelect,
     toggleStar,
     assignEnquiry,
     assigneeOptions,
@@ -998,43 +1017,22 @@ export default function EnquiryPage() {
           </CardContent>
         </Card>
 
-        {/* Bulk actions bar */}
-        {selectedIds.size > 0 && (
-          <div className="flex items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50/60 p-3">
-            <span className="text-sm font-semibold text-emerald-800">
-              {selectedIds.size} selected
-            </span>
-            <Button
-              size="sm"
-              className="bg-emerald-600 text-white hover:bg-emerald-700"
-              onClick={() => openEmailDialog([...selectedIds])}
-            >
-              <Mail className="mr-1 h-3.5 w-3.5" /> Send Email
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setSelectedIds(new Set())}
-            >
-              Clear
-            </Button>
-          </div>
-        )}
-
         {/* Table */}
         {isLoading ? (
           <TableSkeleton rows={8} columns={9} />
         ) : (
           <Card className="border-amber-200/60 overflow-hidden">
             <CardContent className="p-0">
-              <DataTable
-                columns={columns}
-                data={filteredData}
-                pageSize={50}
-                resetPageKey={`${JSON.stringify(filters)}|${searchText}`}
-                emptyMessage="No enquiries found"
-                headerClassName="bg-gradient-to-r from-amber-500 to-orange-600"
-              />
+              <TooltipProvider delayDuration={150}>
+                <DataTable
+                  columns={columns}
+                  data={filteredData}
+                  pageSize={50}
+                  resetPageKey={`${JSON.stringify(filters)}|${searchText}`}
+                  emptyMessage="No enquiries found"
+                  headerClassName="bg-gradient-to-r from-amber-500 to-orange-600"
+                />
+              </TooltipProvider>
             </CardContent>
           </Card>
         )}
@@ -1046,6 +1044,7 @@ export default function EnquiryPage() {
           enquiry={editingEnquiry}
           courseOptions={courseOptions}
           coursesLoading={coursesLoading}
+          assigneeOptions={assigneeOptions}
           onSubmit={onSubmit}
           isPending={isSaving}
         />

@@ -19,6 +19,8 @@ export const enquirySchema = z.object({
   demoStatus: z.enum(["DONE", "PENDING"]).optional(),
   demo_date: z.string().optional().or(z.literal("")),
   comment: z.string().optional().or(z.literal("")),
+  /** User id from the Assigned To list; "" = not assigned. */
+  assignedTo: z.string().optional().or(z.literal("")),
 });
 
 export type EnquiryFormValues = z.infer<typeof enquirySchema>;
