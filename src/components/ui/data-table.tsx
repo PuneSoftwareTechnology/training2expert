@@ -14,6 +14,7 @@ import { ArrowUpDown } from "lucide-react";
 import { memo, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { TablePagination } from "@/components/ui/table-pagination";
 import { resolvePageSize, type PageSizeChoice } from "@/hooks/usePagination";
 import {
@@ -40,6 +41,8 @@ interface DataTableProps<TData, TValue> {
    * user on an empty page. Data refreshes (star, edit) keep the current page.
    */
   resetPageKey?: unknown;
+  /** Smaller pagination footer (see TablePagination's compact). */
+  compactPagination?: boolean;
 }
 
 function DataTableInner<TData, TValue>({
@@ -51,6 +54,7 @@ function DataTableInner<TData, TValue>({
   emptyMessage = "No results found",
   headerClassName,
   resetPageKey,
+  compactPagination = false,
 }: DataTableProps<TData, TValue>) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
@@ -98,7 +102,7 @@ function DataTableInner<TData, TValue>({
   }, [searchKey, searchValue, table]);
 
   return (
-    <div className="space-y-2">
+    <div className={compactPagination ? "space-y-1" : "space-y-2"}>
       <Table>
         <TableHeader>
           {table.getHeaderGroups().map((headerGroup) => (
@@ -173,6 +177,8 @@ function DataTableInner<TData, TValue>({
           setPageSizeChoice(choice);
           setPageIndex(0);
         }}
+        compact={compactPagination}
+        className={compactPagination ? "px-2 py-1" : undefined}
       />
     </div>
   );
@@ -189,15 +195,18 @@ export const DataTable = memo(DataTableInner) as typeof DataTableInner;
 export function SortableHeader({
   column,
   title,
+  className,
 }: {
   column: { toggleSorting: (desc?: boolean) => void; getIsSorted: () => false | "asc" | "desc" };
-  title: string;
+  title: React.ReactNode;
+  /** Extra classes, e.g. to let a long title wrap onto two lines. */
+  className?: string;
 }) {
   return (
     <Button
       variant="ghost"
       size="sm"
-      className="-ml-3 h-8 hover:bg-white/20 hover:text-inherit"
+      className={cn("-ml-3 h-8 hover:bg-white/20 hover:text-inherit", className)}
       onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
     >
       {title}

@@ -51,6 +51,14 @@ import { adminService } from "@/services/admin.service";
 import { getErrorMessage } from "@/services/api";
 import { formatDate } from "@/utils/format";
 import type { RecruiterShortlist } from "@/types/admin.types";
+import {
+  FILTER_BAR,
+  FILTER_FIELD,
+  FILTER_LABEL,
+  FILTER_INPUT,
+  FILTER_TRIGGER,
+  FILTER_SEARCH_ICON,
+} from "@/constants/filter-bar";
 
 function exportShortlistCsv(items: RecruiterShortlist[]) {
   const headers = [
@@ -273,14 +281,14 @@ export default function RecruiterShortlistPage() {
           {/* Filter bar */}
           <Card className="border-purple-200/60 bg-gradient-to-r from-purple-100 to-violet-100">
             <CardContent className="pt-4">
-              <div className="flex flex-wrap items-end gap-4">
-                <div className="space-y-1">
-                  <Label className="text-xs">Recruiter</Label>
+              <div className={FILTER_BAR}>
+                <div className={`${FILTER_FIELD} min-w-32`}>
+                  <Label className={FILTER_LABEL}>Recruiter</Label>
                   <Select
                     value={recruiterFilter}
                     onValueChange={setRecruiterFilter}
                   >
-                    <SelectTrigger className="w-40">
+                    <SelectTrigger size="sm" className={FILTER_TRIGGER}>
                       <SelectValue placeholder="All" />
                     </SelectTrigger>
                     <SelectContent>
@@ -293,13 +301,13 @@ export default function RecruiterShortlistPage() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-1">
-                  <Label className="text-xs">Course</Label>
+                <div className={`${FILTER_FIELD} min-w-32`}>
+                  <Label className={FILTER_LABEL}>Course</Label>
                   <Select
                     value={courseFilter}
                     onValueChange={setCourseFilter}
                   >
-                    <SelectTrigger className="w-40">
+                    <SelectTrigger size="sm" className={FILTER_TRIGGER}>
                       <SelectValue placeholder="All" />
                     </SelectTrigger>
                     <SelectContent>
@@ -312,10 +320,10 @@ export default function RecruiterShortlistPage() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-1">
-                  <Label className="text-xs">Year</Label>
+                <div className={`${FILTER_FIELD} min-w-32`}>
+                  <Label className={FILTER_LABEL}>Year</Label>
                   <Select value={yearFilter} onValueChange={setYearFilter}>
-                    <SelectTrigger className="w-28">
+                    <SelectTrigger size="sm" className={FILTER_TRIGGER}>
                       <SelectValue placeholder="All" />
                     </SelectTrigger>
                     <SelectContent>
@@ -328,15 +336,15 @@ export default function RecruiterShortlistPage() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-1 flex-1 min-w-[200px]">
-                  <Label className="text-xs">Search</Label>
+                <div className={`${FILTER_FIELD} min-w-32`}>
+                  <Label className={FILTER_LABEL}>Search</Label>
                   <div className="relative">
-                    <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Search className={FILTER_SEARCH_ICON} />
                     <Input
                       placeholder="Search across columns..."
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      className="pl-9"
+                      className={`${FILTER_INPUT} pl-7`}
                     />
                   </div>
                 </div>

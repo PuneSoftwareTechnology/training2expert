@@ -53,6 +53,13 @@ import { getErrorMessage } from "@/services/api";
 import { PLACEMENT_STATUSES } from "@/constants/courses";
 import { formatDate } from "@/utils/format";
 import type { PlacementRow } from "@/types/admin.types";
+import {
+  FILTER_BAR,
+  FILTER_FIELD,
+  FILTER_LABEL,
+  FILTER_INPUT,
+  FILTER_TRIGGER,
+} from "@/constants/filter-bar";
 
 const STATUS_OPTIONS = PLACEMENT_STATUSES.map((s) => ({ ...s }));
 
@@ -402,31 +409,31 @@ export default function PlacementReportsPage() {
         </div>
 
         {/* Filters */}
-        <div className="flex flex-wrap items-end gap-3 rounded-md border border-emerald-200/60 bg-gradient-to-r from-emerald-100 to-teal-100 p-4">
-          <div className="space-y-1">
-            <Label className="text-xs">Enrollment From Date</Label>
+        <div className={`${FILTER_BAR} rounded-md border border-emerald-200/60 bg-gradient-to-r from-emerald-100 to-teal-100 px-4 py-3`}>
+          <div className={`${FILTER_FIELD} min-w-32`}>
+            <Label className={FILTER_LABEL}>Enrollment From Date</Label>
             <Input
               type="date"
-              className="w-full sm:w-40"
+              className={FILTER_INPUT}
               value={filters.fromDate}
               onChange={(e) =>
                 setFilters((f) => ({ ...f, fromDate: e.target.value }))
               }
             />
           </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Enrollment To Date</Label>
+          <div className={`${FILTER_FIELD} min-w-32`}>
+            <Label className={FILTER_LABEL}>Enrollment To Date</Label>
             <Input
               type="date"
-              className="w-full sm:w-40"
+              className={FILTER_INPUT}
               value={filters.toDate}
               onChange={(e) =>
                 setFilters((f) => ({ ...f, toDate: e.target.value }))
               }
             />
           </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Course</Label>
+          <div className={`${FILTER_FIELD} min-w-32`}>
+            <Label className={FILTER_LABEL}>Course</Label>
             <Select
               value={filters.course || "ALL"}
               onValueChange={(v) =>
@@ -436,7 +443,7 @@ export default function PlacementReportsPage() {
                 }))
               }
             >
-              <SelectTrigger className="w-full sm:w-36">
+              <SelectTrigger size="sm" className={FILTER_TRIGGER}>
                 <SelectValue placeholder="All" />
               </SelectTrigger>
               <SelectContent>
@@ -449,8 +456,8 @@ export default function PlacementReportsPage() {
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Status</Label>
+          <div className={`${FILTER_FIELD} min-w-32`}>
+            <Label className={FILTER_LABEL}>Status</Label>
             <Select
               value={filters.status || "ALL"}
               onValueChange={(v) =>
@@ -460,7 +467,7 @@ export default function PlacementReportsPage() {
                 }))
               }
             >
-              <SelectTrigger className="w-full sm:w-36">
+              <SelectTrigger size="sm" className={FILTER_TRIGGER}>
                 <SelectValue placeholder="All" />
               </SelectTrigger>
               <SelectContent>

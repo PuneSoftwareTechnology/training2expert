@@ -65,6 +65,13 @@ interface NavGroup {
 
 type NavItem = NavLeaf | NavGroup;
 
+/**
+ * Expanded sidebar width in px (desktop and the mobile slide-out, which uses
+ * the matching w-56 class). 224 is about the narrowest that keeps nested labels
+ * like "Enrollment Figures" on one line.
+ */
+const SIDEBAR_WIDTH = 224;
+
 const NAV_ITEMS: NavItem[] = [
   {
     label: "Enquiry",
@@ -82,16 +89,6 @@ const NAV_ITEMS: NavItem[] = [
     icon: <QrCode className="h-4 w-4" />,
   },
   {
-    label: "Tests",
-    path: ROUTES.ADMIN_TESTS,
-    icon: <FileText className="h-4 w-4" />,
-  },
-  {
-    label: "Resume Templates",
-    path: ROUTES.ADMIN_RESUME_TEMPLATES,
-    icon: <FileText className="h-4 w-4" />,
-  },
-  {
     label: "Trainers",
     path: ROUTES.ADMIN_TRAINERS,
     icon: <UserCog className="h-4 w-4" />,
@@ -102,8 +99,9 @@ const NAV_ITEMS: NavItem[] = [
     icon: <Wallet className="h-4 w-4" />,
   },
   {
-    // Lists and accounts that feed the rest of the portal. Children are still
-    // filtered per role, so admins and interns see only Access Management here.
+    // Lists, templates and accounts that feed the rest of the portal. Children
+    // are still filtered per role: admins see Access Management, Tests and
+    // Resume Templates; interns see only Access Management.
     type: "group",
     label: "Manage",
     icon: <Settings className="h-4 w-4" />,
@@ -127,6 +125,16 @@ const NAV_ITEMS: NavItem[] = [
         label: "QR Management",
         path: ROUTES.ADMIN_QR_MANAGEMENT,
         icon: <QrCode className="h-4 w-4" />,
+      },
+      {
+        label: "Tests",
+        path: ROUTES.ADMIN_TESTS,
+        icon: <FileText className="h-4 w-4" />,
+      },
+      {
+        label: "Resume Templates",
+        path: ROUTES.ADMIN_RESUME_TEMPLATES,
+        icon: <FileText className="h-4 w-4" />,
       },
     ],
   },
@@ -415,7 +423,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       {/* Desktop sidebar */}
       {!isMobile && (
         <motion.aside
-          animate={{ width: sidebarCollapsed ? 64 : 256 }}
+          animate={{ width: sidebarCollapsed ? 64 : SIDEBAR_WIDTH }}
           transition={{ duration: 0.2, ease: "easeInOut" }}
           className="hidden md:flex h-full min-h-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground"
         >
@@ -452,11 +460,11 @@ export function AdminLayout({ children }: AdminLayoutProps) {
               onClick={closeMobileMenu}
             />
             <motion.aside
-              initial={{ x: -256 }}
+              initial={{ x: -SIDEBAR_WIDTH }}
               animate={{ x: 0 }}
-              exit={{ x: -256 }}
+              exit={{ x: -SIDEBAR_WIDTH }}
               transition={{ duration: 0.2, ease: "easeInOut" }}
-              className="fixed inset-y-0 left-0 z-50 flex w-64 min-h-0 flex-col overflow-hidden bg-sidebar text-sidebar-foreground shadow-xl"
+              className="fixed inset-y-0 left-0 z-50 flex w-56 min-h-0 flex-col overflow-hidden bg-sidebar text-sidebar-foreground shadow-xl"
             >
               {sidebarContent}
             </motion.aside>

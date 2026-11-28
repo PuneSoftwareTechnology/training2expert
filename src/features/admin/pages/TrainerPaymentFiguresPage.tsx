@@ -42,6 +42,12 @@ import type {
   PaymentSequence,
   TrainerPaymentFigureRow,
 } from "@/types/trainer.types";
+import {
+  FILTER_BAR,
+  FILTER_FIELD,
+  FILTER_LABEL,
+  FILTER_TRIGGER,
+} from "@/constants/filter-bar";
 
 const ALL = "ALL";
 
@@ -340,12 +346,12 @@ export default function TrainerPaymentFiguresPage({
           />
         </div>
 
-        <div className="flex flex-wrap items-end gap-4 rounded-md border border-violet-200/60 bg-gradient-to-r from-violet-100 to-indigo-100 p-4">
+        <div className={`${FILTER_BAR} rounded-md border border-violet-200/60 bg-gradient-to-r from-violet-100 to-indigo-100 px-4 py-3`}>
           {filters.map((f) => (
-            <div key={f.key} className="space-y-1">
-              <Label className="text-xs">{f.label}</Label>
+            <div key={f.key} className={`${FILTER_FIELD} min-w-32`}>
+              <Label className={FILTER_LABEL}>{f.label}</Label>
               <Select value={f.value} onValueChange={f.onChange}>
-                <SelectTrigger className={`bg-white ${f.width}`}>
+                <SelectTrigger size="sm" className={`${FILTER_TRIGGER} bg-white`}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

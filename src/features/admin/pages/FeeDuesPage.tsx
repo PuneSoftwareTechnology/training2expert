@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Users, IndianRupee, Search, Info } from "lucide-react";
+import { IndianRupee, Search, Info } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -23,6 +24,14 @@ import { FilterActions } from "@/components/ui/filter-actions";
 import { adminService } from "@/services/admin.service";
 import { formatCurrency } from "@/utils/format";
 import { FEE_DUE_FILTERS } from "@/constants/courses";
+import {
+  FILTER_BAR,
+  FILTER_FIELD,
+  FILTER_LABEL,
+  FILTER_INPUT,
+  FILTER_TRIGGER,
+  FILTER_SEARCH_ICON,
+} from "@/constants/filter-bar";
 import { cn } from "@/lib/utils";
 
 import type { FeeDueRow } from "@/types/admin.types";
@@ -283,7 +292,19 @@ export default function FeeDuesPage() {
                 Fee Dues Report
               </h2>
               <p className="text-sm text-muted-foreground">
-                Students with pending fee payments.
+                Students with pending fee payments
+                {!isLoading && data && (
+                  <>
+                    {" · "}
+                    <span className="font-semibold text-foreground">
+                      {summary.count} students
+                    </span>
+                    {" · "}
+                    <span className="font-semibold text-destructive">
+                      {formatCurrency(summary.totalPending)} pending
+                    </span>
+                  </>
+                )}
               </p>
             </div>
           </div>
@@ -302,13 +323,18 @@ export default function FeeDuesPage() {
           />
         </div>
 
-        {/* Filters & Search */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-md border border-rose-200/60 bg-gradient-to-r from-rose-100 to-red-100 p-4">
-          <div className="flex items-center gap-2">
-            <div className="flex gap-2">
+        {/* Filters: same compact one-row bar as the Enquiry page; wraps on
+            small screens. */}
+        <div
+          className={`${FILTER_BAR} rounded-md border border-rose-200/60 bg-gradient-to-r from-rose-100 to-red-100 px-4 py-3`}
+        >
+          <div className="space-y-1">
+            <Label className={FILTER_LABEL}>Due</Label>
+            <div className="flex flex-wrap gap-1">
               <Button
                 variant={daysFilter === null ? "default" : "outline"}
                 size="sm"
+                className="h-8 px-2.5 text-xs"
                 onClick={() => setDaysFilter(null)}
               >
                 All
@@ -318,15 +344,19 @@ export default function FeeDuesPage() {
                   key={filter.value}
                   variant={daysFilter === filter.value ? "default" : "outline"}
                   size="sm"
+                  className="h-8 px-2.5 text-xs"
                   onClick={() => setDaysFilter(filter.value)}
                 >
                   {filter.label}
                 </Button>
               ))}
             </div>
+          </div>
+          <div className={`${FILTER_FIELD} min-w-28`}>
+            <Label className={FILTER_LABEL}>Trainer</Label>
             <Select value={trainerFilter} onValueChange={setTrainerFilter}>
-              <SelectTrigger className="h-9 w-[160px] ml-2 bg-white">
-                <SelectValue placeholder="Trainer" />
+              <SelectTrigger size="sm" className={`${FILTER_TRIGGER} bg-white`}>
+                <SelectValue placeholder="All Trainers" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="ALL">All Trainers</SelectItem>
@@ -337,9 +367,12 @@ export default function FeeDuesPage() {
                 ))}
               </SelectContent>
             </Select>
+          </div>
+          <div className={`${FILTER_FIELD} min-w-28`}>
+            <Label className={FILTER_LABEL}>Batch</Label>
             <Select value={batchFilter} onValueChange={setBatchFilter}>
-              <SelectTrigger className="h-9 w-[160px] ml-2 bg-white">
-                <SelectValue placeholder="Batch" />
+              <SelectTrigger size="sm" className={`${FILTER_TRIGGER} bg-white`}>
+                <SelectValue placeholder="All Batches" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="ALL">All Batches</SelectItem>
@@ -350,32 +383,19 @@ export default function FeeDuesPage() {
                 ))}
               </SelectContent>
             </Select>
-            <div className="relative ml-2">
-              <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          </div>
+          <div className={`${FILTER_FIELD} min-w-36`}>
+            <Label className={FILTER_LABEL}>Search</Label>
+            <div className="relative">
+              <Search className={FILTER_SEARCH_ICON} />
               <Input
-                placeholder="Search person column..."
+                placeholder="Search person..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="h-9 w-56 pl-8 bg-white"
+                className={`${FILTER_INPUT} bg-white pl-7`}
               />
             </div>
           </div>
-          {!isLoading && data && (
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-1.5 rounded-md bg-blue-200 px-3 py-1.5">
-                <Users className="h-4 w-4 text-blue-600" />
-                <span className="text-sm text-muted-foreground">Students:</span>
-                <span className="text-sm font-semibold">{summary.count}</span>
-              </div>
-              <div className="flex items-center gap-1.5 rounded-md bg-red-100 px-3 py-1.5">
-                <IndianRupee className="h-4 w-4 text-red-600" />
-                <span className="text-sm text-muted-foreground">Pending:</span>
-                <span className="text-sm font-semibold text-destructive">
-                  {formatCurrency(summary.totalPending)}
-                </span>
-              </div>
-            </div>
-          )}
         </div>
 
         {isLoading ? (

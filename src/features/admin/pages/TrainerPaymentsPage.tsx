@@ -7,6 +7,14 @@ import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  FILTER_BAR,
+  FILTER_FIELD,
+  FILTER_LABEL,
+  FILTER_INPUT,
+  FILTER_TRIGGER,
+  FILTER_SEARCH_ICON,
+} from "@/constants/filter-bar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -414,6 +422,7 @@ export default function TrainerPaymentsPage() {
   const filters = [
     {
       key: "trainer",
+      label: "Trainer",
       width: "w-[200px]",
       allLabel: "All Trainers",
       value: filterTrainer,
@@ -425,6 +434,7 @@ export default function TrainerPaymentsPage() {
     },
     {
       key: "status",
+      label: "Status",
       width: "w-[150px]",
       allLabel: "All Statuses",
       value: filterStatus,
@@ -436,6 +446,7 @@ export default function TrainerPaymentsPage() {
     },
     {
       key: "course",
+      label: "Course",
       width: "w-[160px]",
       allLabel: "All Courses",
       value: filterCourse,
@@ -444,6 +455,7 @@ export default function TrainerPaymentsPage() {
     },
     {
       key: "batch",
+      label: "Batch",
       width: "w-[140px]",
       allLabel: "All Batches",
       value: filterBatch,
@@ -452,6 +464,7 @@ export default function TrainerPaymentsPage() {
     },
     {
       key: "institute",
+      label: "Institute",
       width: "w-[140px]",
       allLabel: "All Institutes",
       value: filterInstitute,
@@ -460,6 +473,7 @@ export default function TrainerPaymentsPage() {
     },
     {
       key: "completion",
+      label: "Completion",
       width: "w-[150px]",
       allLabel: "All Completion",
       value: filterCompletion,
@@ -524,49 +538,55 @@ export default function TrainerPaymentsPage() {
           </div>
         )}
 
-        {/* Filters */}
-        <div className="flex flex-wrap items-end gap-2 rounded-lg border border-violet-200/60 bg-gradient-to-r from-violet-100 to-indigo-100 p-3">
-          <div className="space-y-1">
-            <Label className="text-xs">From Date</Label>
-            <Input
-              type="date"
-              value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
-              className="h-9 w-40 bg-white"
-            />
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs">To Date</Label>
-            <Input
-              type="date"
-              value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
-              className="h-9 w-40 bg-white"
-            />
-          </div>
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search student or trainer..."
-              className="h-9 w-60 bg-white pl-9"
-            />
+        {/* Filters: one row, same compact bar as the Enquiry page */}
+        <div
+          className={`${FILTER_BAR} rounded-lg border border-violet-200/60 bg-gradient-to-r from-violet-100 to-indigo-100 px-4 py-3`}
+        >
+          {(
+            [
+              { key: "from", label: "From Date", value: fromDate, set: setFromDate },
+              { key: "to", label: "To Date", value: toDate, set: setToDate },
+            ] as const
+          ).map((d) => (
+            <div key={d.key} className={`${FILTER_FIELD} min-w-32`}>
+              <Label className={FILTER_LABEL}>{d.label}</Label>
+              <Input
+                type="date"
+                value={d.value}
+                onChange={(e) => d.set(e.target.value)}
+                className={`${FILTER_INPUT} bg-white`}
+              />
+            </div>
+          ))}
+          <div className={`${FILTER_FIELD} min-w-36`}>
+            <Label className={FILTER_LABEL}>Search</Label>
+            <div className="relative">
+              <Search className={FILTER_SEARCH_ICON} />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Student or trainer..."
+                className={`${FILTER_INPUT} bg-white pl-7`}
+              />
+            </div>
           </div>
           {filters.map((f) => (
-            <Select key={f.key} value={f.value} onValueChange={f.onChange}>
-              <SelectTrigger className={`h-9 bg-white ${f.width}`}>
-                <SelectValue placeholder={f.allLabel} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL}>{f.allLabel}</SelectItem>
-                {f.options.map((opt) => (
-                  <SelectItem key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div key={f.key} className={`${FILTER_FIELD} min-w-24`}>
+              <Label className={FILTER_LABEL}>{f.label}</Label>
+              <Select value={f.value} onValueChange={f.onChange}>
+                <SelectTrigger size="sm" className={`${FILTER_TRIGGER} bg-white`}>
+                  <SelectValue placeholder={f.allLabel} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL}>{f.allLabel}</SelectItem>
+                  {f.options.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           ))}
         </div>
 

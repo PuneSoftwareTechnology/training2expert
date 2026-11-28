@@ -31,6 +31,12 @@ import {
 } from "@/constants/courses";
 import { ASSIGNEES_QUERY_KEY, UNASSIGNED_FILTER } from "@/constants/assignees";
 import type { EnrollmentFigureRow } from "@/types/admin.types";
+import {
+  FILTER_BAR,
+  FILTER_FIELD,
+  FILTER_LABEL,
+  FILTER_TRIGGER,
+} from "@/constants/filter-bar";
 
 const INSTITUTE_OPTIONS = ["Combined", ...INSTITUTES] as const;
 const LEAD_STATUS_OPTIONS = [
@@ -247,11 +253,11 @@ export default function EnquiryFiguresPage() {
           />
         </div>
 
-        <div className="flex flex-wrap gap-4 rounded-md border border-amber-200/60 bg-gradient-to-r from-amber-100 to-orange-100 p-4">
-          <div className="space-y-1">
-            <Label className="text-xs">Institute</Label>
+        <div className={`${FILTER_BAR} rounded-md border border-amber-200/60 bg-gradient-to-r from-amber-100 to-orange-100 px-4 py-3`}>
+          <div className={`${FILTER_FIELD} min-w-32`}>
+            <Label className={FILTER_LABEL}>Institute</Label>
             <Select value={institute} onValueChange={setInstitute}>
-              <SelectTrigger className="w-32">
+              <SelectTrigger size="sm" className={FILTER_TRIGGER}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -263,13 +269,13 @@ export default function EnquiryFiguresPage() {
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Year</Label>
+          <div className={`${FILTER_FIELD} min-w-32`}>
+            <Label className={FILTER_LABEL}>Year</Label>
             <Select
               value={String(year)}
               onValueChange={(v) => setYear(Number(v))}
             >
-              <SelectTrigger className="w-28">
+              <SelectTrigger size="sm" className={FILTER_TRIGGER}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -281,10 +287,10 @@ export default function EnquiryFiguresPage() {
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Lead Status</Label>
+          <div className={`${FILTER_FIELD} min-w-32`}>
+            <Label className={FILTER_LABEL}>Lead Status</Label>
             <Select value={leadStatus} onValueChange={setLeadStatus}>
-              <SelectTrigger className="w-40">
+              <SelectTrigger size="sm" className={FILTER_TRIGGER}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -296,10 +302,10 @@ export default function EnquiryFiguresPage() {
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Demo Status</Label>
+          <div className={`${FILTER_FIELD} min-w-32`}>
+            <Label className={FILTER_LABEL}>Demo Status</Label>
             <Select value={demoStatus} onValueChange={setDemoStatus}>
-              <SelectTrigger className="w-32">
+              <SelectTrigger size="sm" className={FILTER_TRIGGER}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -311,10 +317,10 @@ export default function EnquiryFiguresPage() {
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Enquiry Type</Label>
+          <div className={`${FILTER_FIELD} min-w-32`}>
+            <Label className={FILTER_LABEL}>Enquiry Type</Label>
             <Select value={enquiryType} onValueChange={setEnquiryType}>
-              <SelectTrigger className="w-36">
+              <SelectTrigger size="sm" className={FILTER_TRIGGER}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -326,10 +332,10 @@ export default function EnquiryFiguresPage() {
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Starred</Label>
+          <div className={`${FILTER_FIELD} min-w-32`}>
+            <Label className={FILTER_LABEL}>Starred</Label>
             <Select value={starred} onValueChange={setStarred}>
-              <SelectTrigger className="w-36">
+              <SelectTrigger size="sm" className={FILTER_TRIGGER}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -341,10 +347,10 @@ export default function EnquiryFiguresPage() {
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Assigned To</Label>
+          <div className={`${FILTER_FIELD} min-w-32`}>
+            <Label className={FILTER_LABEL}>Assigned To</Label>
             <Select value={assignedTo} onValueChange={setAssignedTo}>
-              <SelectTrigger className="w-40">
+              <SelectTrigger size="sm" className={FILTER_TRIGGER}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

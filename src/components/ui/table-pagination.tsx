@@ -21,6 +21,8 @@ interface TablePaginationProps {
   pageSize: PageSizeChoice;
   setPageSize: (choice: PageSizeChoice) => void;
   className?: string;
+  /** Smaller text and controls, for dense tables where the footer is secondary. */
+  compact?: boolean;
 }
 
 /**
@@ -38,6 +40,7 @@ export function TablePagination({
   pageSize,
   setPageSize,
   className = "px-2",
+  compact = false,
 }: TablePaginationProps) {
   // Include a caller's non-standard default (e.g. 10) so the select can show it
   const sizes = [
@@ -51,23 +54,35 @@ export function TablePagination({
   if (total <= sizes[0]) return null;
 
   const showingAll = pageSize === "all";
+  const text = compact ? "text-[11px]" : "text-sm";
+  const control = compact ? "h-6" : "h-8";
+  const iconButton = compact ? "h-6 w-6" : "h-8 w-8";
+  const icon = compact ? "h-3.5 w-3.5" : "h-4 w-4";
 
   return (
     <div
       className={`flex flex-wrap items-center justify-between gap-2 ${className}`}
     >
-      <p className="text-sm text-muted-foreground">
+      <p className={`${text} text-muted-foreground`}>
         {showingAll
           ? `Showing all ${total}`
           : `Page ${page + 1} of ${pageCount} (${total} total)`}
       </p>
       <div className="flex items-center gap-2">
-        <span className="text-sm text-muted-foreground">Rows</span>
+        <span className={`${text} text-muted-foreground`}>Rows</span>
         <Select
           value={String(pageSize)}
           onValueChange={(v) => setPageSize(v === "all" ? "all" : Number(v))}
         >
-          <SelectTrigger className="h-8 w-[84px]" aria-label="Rows per page">
+          <SelectTrigger
+            size={compact ? "sm" : "default"}
+            className={
+              compact
+                ? `${control} w-16 gap-1 px-2 text-[11px]`
+                : `${control} w-[84px]`
+            }
+            aria-label="Rows per page"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -84,22 +99,22 @@ export function TablePagination({
             <Button
               variant="outline"
               size="icon"
-              className="h-8 w-8"
+              className={iconButton}
               onClick={prev}
               disabled={!canPrev}
               aria-label="Previous page"
             >
-              <ChevronLeft className="h-4 w-4" />
+              <ChevronLeft className={icon} />
             </Button>
             <Button
               variant="outline"
               size="icon"
-              className="h-8 w-8"
+              className={iconButton}
               onClick={next}
               disabled={!canNext}
               aria-label="Next page"
             >
-              <ChevronRight className="h-4 w-4" />
+              <ChevronRight className={icon} />
             </Button>
           </div>
         )}

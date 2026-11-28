@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback, memo } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -37,6 +37,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { TruncatedText } from "@/components/ui/truncated-text";
 import { HtmlCodeEditor } from "@/components/ui/html-code-editor";
 import {
   AlertDialog,
@@ -69,6 +70,14 @@ import {
   ENQUIRY_TYPES,
 } from "@/constants/courses";
 import { ASSIGNEES_QUERY_KEY, UNASSIGNED_FILTER } from "@/constants/assignees";
+import {
+  FILTER_BAR,
+  FILTER_FIELD,
+  FILTER_LABEL,
+  FILTER_INPUT,
+  FILTER_TRIGGER,
+  FILTER_SEARCH_ICON,
+} from "@/constants/filter-bar";
 import type {
   LeadStatus,
   DemoStatus,
@@ -87,6 +96,12 @@ const LEAD_BADGE: Record<
   ENROLLED: "success",
 };
 
+/** Table-only short labels for statuses too long for the Lead column. */
+const LEAD_SHORT_LABEL: Partial<Record<LeadStatus, string>> = {
+  PROSPECTIVE: "Prosp.",
+  NON_PROSPECTIVE: "Non Pros.",
+};
+
 const DEMO_BADGE: Record<DemoStatus, "success" | "warning"> = {
   DONE: "success",
   PENDING: "warning",
@@ -97,7 +112,12 @@ const INSTITUTE_BADGE: Record<string, "default" | "secondary"> = {
   TCH: "secondary",
 };
 
-const ENQUIRY_TYPE_BADGE: Record<string, "default" | "secondary" | "outline"> =
+/** Table-only display names; TCH is an acronym so it stays as is. */
+const INSTITUTE_TABLE_LABEL: Record<string, string> = {
+  TECHVAA: "Techvaa",
+};
+
+const ENQUIRY_TYPE_BADGE:Record<string, "default" | "secondary" | "outline"> =
   {
     WALKIN: "default",
     PHONE: "secondary",
@@ -181,75 +201,21 @@ function wrapLine(text: string, limit: number): string {
   return lines.join("\n");
 }
 
-/** Radix Select can't hold "", so clearing the field goes through this value. */
-const CLEAR_ASSIGNEE = "__clear__";
-
 /**
- * Inline Assigned To picker. Anyone on the enquiry sheet can set or clear it.
- * Someone since removed from the Assignee list still shows on rows they hold.
+ * Read-only Assigned To: first name only to keep the column narrow, full name
+ * in a tooltip. It is changed from the Add / Edit enquiry dialog.
  */
-const AssigneeCell = memo(function AssigneeCell({
-  id,
-  value,
-  valueName,
-  people,
-  onChange,
-}: {
-  id: string;
-  value: string | null | undefined;
-  valueName: string | null | undefined;
-  people: AssigneeOption[];
-  onChange: (args: { id: string; assignedTo: string | null }) => void;
-}) {
-  const options =
-    value && !people.some((p) => p.value === value)
-      ? [{ value, label: valueName ?? "Removed user" }, ...people]
-      : people;
-  return (
-    <Select
-      value={value ?? ""}
-      onValueChange={(v) =>
-        onChange({ id, assignedTo: v === CLEAR_ASSIGNEE ? null : v })
-      }
-    >
-      <SelectTrigger
-        className="h-8 w-32 text-xs"
-        aria-label="Assigned to"
-        title={valueName ?? undefined}
-      >
-        <SelectValue placeholder="—" />
-      </SelectTrigger>
-      <SelectContent>
-        {value && (
-          <SelectItem value={CLEAR_ASSIGNEE} className="text-muted-foreground">
-            Clear
-          </SelectItem>
-        )}
-        {options.map((o) => (
-          <SelectItem key={o.value} value={o.value}>
-            {o.label}
-          </SelectItem>
-        ))}
-        {options.length === 0 && (
-          <div className="px-2 py-1.5 text-xs text-muted-foreground">
-            No one yet. A super admin adds staff under Manage → Assignee.
-          </div>
-        )}
-      </SelectContent>
-    </Select>
-  );
-});
-
-/** Truncated cell text that shows the full value in a tooltip on hover. */
-function TruncatedText({ text, maxWidth }: { text: string; maxWidth: string }) {
+function AssigneeName({ name }: { name: string | null | undefined }) {
+  const fullName = name?.trim();
+  if (!fullName) return <span className="text-muted-foreground">-</span>;
+  const firstName = fullName.split(/\s+/)[0];
+  if (firstName === fullName) return <span>{fullName}</span>;
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span className="block truncate" style={{ maxWidth }}>
-          {text}
-        </span>
+        <span>{firstName}</span>
       </TooltipTrigger>
-      <TooltipContent>{text}</TooltipContent>
+      <TooltipContent>{fullName}</TooltipContent>
     </Tooltip>
   );
 }
@@ -268,7 +234,7 @@ function EmailIcon({ email }: { email: string }) {
               .catch(() => toast.error("Could not copy email"))
           }
           aria-label={`Copy email ${email}`}
-          className="flex h-7 w-7 items-center justify-center rounded-md text-sky-600 hover:bg-sky-50"
+          className="mx-auto flex h-6 w-6 items-center justify-center rounded-md text-sky-600 hover:bg-sky-50"
         >
           <Mail className="h-4 w-4" />
         </button>
@@ -419,6 +385,11 @@ export default function EnquiryPage() {
 
   const invalidateAndClose = () => {
     queryClient.invalidateQueries({ queryKey: ["admin", "enquiries"] });
+    // Assigned To is saved with the form, so these can change too.
+    queryClient.invalidateQueries({
+      queryKey: ["admin", "reports", "enquiry-figures"],
+    });
+    queryClient.invalidateQueries({ queryKey: ["super-admin", "assignees"] });
     refetch();
     // editingEnquiry is left as-is so the dialog title doesn't flip to
     // "Add Enquiry" during the close animation; openEdit/openCreate set it.
@@ -517,45 +488,6 @@ export default function EnquiryPage() {
     },
   });
 
-  // Same optimistic pattern as the star.
-  const assigneeMutation = useMutation({
-    mutationFn: ({ id, assignedTo }: { id: string; assignedTo: string | null }) =>
-      adminService.setEnquiryAssignee(id, assignedTo),
-    onMutate: ({ id, assignedTo }) => {
-      queryClient.setQueryData<typeof data>(enquiriesKey, (old) =>
-        old
-          ? {
-              ...old,
-              items: old.items.map((e) =>
-                e.id === id
-                  ? {
-                      ...e,
-                      assigned_to: assignedTo,
-                      assigned_to_name:
-                        assigneeOptions.find((o) => o.value === assignedTo)
-                          ?.label ?? null,
-                    }
-                  : e,
-              ),
-            }
-          : old,
-      );
-    },
-    onError: (err) => {
-      toast.error(getErrorMessage(err));
-      queryClient.invalidateQueries({ queryKey: ["admin", "enquiries"] });
-    },
-    onSuccess: () => {
-      if (filters.assignedTo) {
-        queryClient.invalidateQueries({ queryKey: ["admin", "enquiries"] });
-      }
-      queryClient.invalidateQueries({
-        queryKey: ["admin", "reports", "enquiry-figures"],
-      });
-      queryClient.invalidateQueries({ queryKey: ["super-admin", "assignees"] });
-    },
-  });
-
   const sendEmailMutation = useMutation({
     mutationFn: () =>
       adminService.sendEnquiryBulkEmail(
@@ -620,7 +552,6 @@ export default function EnquiryPage() {
   };
 
   const toggleStar = starMutation.mutate;
-  const assignEnquiry = assigneeMutation.mutate;
 
   const filteredData = useMemo(() => {
     const items = data?.items ?? [];
@@ -647,14 +578,19 @@ export default function EnquiryPage() {
       id: "sno",
       header: "n.",
       cell: ({ row }) => (
-        <span className="font-medium text-center">{row.index + 1}</span>
+        <span className="font-medium">{row.index + 1}</span>
       ),
       enableSorting: false,
+      // w-px shrinks the column to its content instead of sharing spare width.
+      meta: { className: "w-px px-1 text-center" },
     },
     {
       id: "star",
       header: () => (
-        <Star className="h-4 w-4 text-muted-foreground" aria-label="Starred" />
+        <Star
+          className="mx-auto h-4 w-4 text-muted-foreground"
+          aria-label="Starred"
+        />
       ),
       cell: ({ row }) => {
         const e = row.original;
@@ -666,7 +602,7 @@ export default function EnquiryPage() {
             title={starred ? "Unstar" : "Star"}
             aria-label={starred ? "Unstar enquiry" : "Star enquiry"}
             aria-pressed={starred}
-            className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-amber-50"
+            className="mx-auto flex h-6 w-6 items-center justify-center rounded-md hover:bg-amber-50"
           >
             <Star
               className={`h-4 w-4 ${
@@ -679,26 +615,25 @@ export default function EnquiryPage() {
         );
       },
       enableSorting: false,
+      meta: { className: "w-px px-0.5" },
     },
     {
       id: "assigned_to",
-      accessorFn: (e) => e.assigned_to_name ?? "",
-      header: ({ column }) => (
-        <SortableHeader column={column} title="Assigned To" />
-      ),
-      cell: ({ row }) => (
-        <AssigneeCell
-          id={row.original.id}
-          value={row.original.assigned_to}
-          valueName={row.original.assigned_to_name}
-          people={assigneeOptions}
-          onChange={assignEnquiry}
-        />
-      ),
+      header: "Assigned To",
+      enableSorting: false,
+      // Read-only here; Assigned To is changed from the Edit dialog.
+      cell: ({ row }) => <AssigneeName name={row.original.assigned_to_name} />,
+      meta: { className: "w-px px-1.5" },
     },
     {
       accessorKey: "enquiry_date",
-      header: ({ column }) => <SortableHeader column={column} title="Date" />,
+      header: ({ column }) => (
+        <SortableHeader
+          column={column}
+          title="Date"
+          className="ml-0 gap-1 px-0.5 has-[>svg]:px-0.5"
+        />
+      ),
       cell: ({ getValue }) => {
         const v = getValue<string>();
         return (
@@ -707,53 +642,94 @@ export default function EnquiryPage() {
           </span>
         );
       },
+      meta: { className: "w-px px-1.5" },
     },
     {
       accessorKey: "name",
-      header: ({ column }) => <SortableHeader column={column} title="Name" />,
-      cell: ({ getValue }) => (
-        <span className="font-medium">{getValue<string>()}</span>
+      header: ({ column }) => (
+        <SortableHeader
+          column={column}
+          title="Name"
+          className="ml-0 gap-1 px-0.5 has-[>svg]:px-0.5"
+        />
       ),
+      // Fixed at ~12 characters; the full name is in the tooltip.
+      cell: ({ getValue }) => (
+        <TruncatedText
+          text={getValue<string>()}
+          maxWidth="12ch"
+          className="font-medium"
+        />
+      ),
+      meta: { className: "w-px px-1.5" },
     },
-    { accessorKey: "phone", header: "Phone" },
+    // Always 10 digits, so the column only needs to fit that.
+    {
+      accessorKey: "phone",
+      header: "Phone",
+      meta: { className: "w-px px-1.5 tabular-nums" },
+    },
     // Email is an icon and Course is truncated, both with the full value in a
     // tooltip, so more columns fit on screen.
     {
       accessorKey: "email",
-      header: "Email",
+      // Icon header (like the star column) so "EMAIL" doesn't set the width.
+      header: () => (
+        <Mail className="mx-auto h-4 w-4" aria-label="Email" />
+      ),
       enableSorting: false,
       cell: ({ getValue }) => {
         const v = getValue<string>();
-        return v ? <EmailIcon email={v} /> : "-";
+        return v ? (
+          <EmailIcon email={v} />
+        ) : (
+          <span className="block text-center">-</span>
+        );
       },
+      meta: { className: "w-px px-0.5" },
     },
     {
       accessorKey: "course",
       header: "Course",
       cell: ({ getValue }) => {
         const v = getValue<string>();
-        return v ? <TruncatedText text={v} maxWidth="110px" /> : "-";
+        // Fixed at ~12 characters; the full name is in the tooltip.
+        return v ? <TruncatedText text={v} maxWidth="12ch" /> : "-";
       },
+      meta: { className: "w-px px-1.5" },
     },
     {
       accessorKey: "institute",
       header: "Ins.",
       cell: ({ getValue }) => {
         const v = getValue<string>() ?? "-";
-        return <Badge variant={INSTITUTE_BADGE[v] ?? "outline"}>{v}</Badge>;
+        return (
+          <Badge variant={INSTITUTE_BADGE[v] ?? "outline"} className="px-1.5">
+            {INSTITUTE_TABLE_LABEL[v] ?? v}
+          </Badge>
+        );
       },
+      meta: { className: "w-px px-1.5" },
     },
     {
       accessorKey: "enquiry_type",
-      header: "Enquiry Type",
+      // Short header like "Ins." / "Lead" / "Demo", so the column is only as
+      // wide as its badges.
+      header: "Type",
       cell: ({ getValue }) => {
         const v = getValue<string>();
         if (!v) return "-";
         const label = ENQUIRY_TYPES.find((t) => t.value === v)?.label ?? v;
         return (
-          <Badge variant={ENQUIRY_TYPE_BADGE[v] ?? "outline"}>{label}</Badge>
+          <Badge
+            variant={ENQUIRY_TYPE_BADGE[v] ?? "outline"}
+            className="px-1.5"
+          >
+            {label}
+          </Badge>
         );
       },
+      meta: { className: "w-px px-1.5" },
     },
     {
       accessorKey: "lead_status",
@@ -761,8 +737,20 @@ export default function EnquiryPage() {
       cell: ({ getValue }) => {
         const v = getValue<LeadStatus>();
         const label = LEAD_STATUSES.find((s) => s.value === v)?.label ?? v;
-        return <Badge variant={LEAD_BADGE[v]}>{label}</Badge>;
+        // Shortened in the table only (filters, form and CSV keep the full
+        // label) so the column stays narrow; the full label is on hover.
+        const short = LEAD_SHORT_LABEL[v] ?? label;
+        return (
+          <Badge
+            variant={LEAD_BADGE[v]}
+            className="px-1.5"
+            title={short !== label ? label : undefined}
+          >
+            {short}
+          </Badge>
+        );
       },
+      meta: { className: "w-px px-1.5" },
     },
     {
       accessorKey: "demo_status",
@@ -770,8 +758,13 @@ export default function EnquiryPage() {
       cell: ({ getValue }) => {
         const v = getValue<DemoStatus>();
         const label = DEMO_STATUSES.find((s) => s.value === v)?.label ?? v;
-        return <Badge variant={DEMO_BADGE[v]}>{label}</Badge>;
+        return (
+          <Badge variant={DEMO_BADGE[v]} className="px-1.5">
+            {label}
+          </Badge>
+        );
       },
+      meta: { className: "w-px px-1.5" },
     },
     {
       accessorKey: "demo_date",
@@ -845,8 +838,6 @@ export default function EnquiryPage() {
     },
   ], [
     toggleStar,
-    assignEnquiry,
-    assigneeOptions,
     openEdit,
     openEmailDialog,
   ]);
@@ -867,7 +858,10 @@ export default function EnquiryPage() {
             <div>
               <h2 className="text-2xl font-bold">Enquiry Management</h2>
               <p className="text-sm text-muted-foreground">
-                Track and manage all student enquiries
+                Track and manage all student enquiries ·{" "}
+                <span className="font-semibold text-foreground">
+                  {filteredData.length} students
+                </span>
               </p>
             </div>
           </div>
@@ -907,16 +901,14 @@ export default function EnquiryPage() {
           </div>
         </div>
 
-        {/* Filters */}
-        <Card className="border-amber-200/60 bg-gradient-to-r from-amber-100 to-orange-200">
-          <CardContent className="pb-3">
-            <div className="flex flex-wrap items-center gap-4">
-              <span className="self-end pb-1.5 text-sm font-semibold mr-16 whitespace-nowrap">
-                Total: {filteredData.length} students
-              </span>
+        {/* Filters: one row on a normal laptop screen. Each field stretches to
+            share the width (flex-1) down to a minimum, then the row wraps. */}
+        <Card className="border-amber-200/60 bg-gradient-to-r from-amber-100 to-orange-200 py-3">
+          <CardContent className="px-4">
+            <div className={FILTER_BAR}>
               {(["fromDate", "toDate"] as const).map((key) => (
-                <div key={key} className="space-y-1">
-                  <Label className="text-xs">
+                <div key={key} className={`${FILTER_FIELD} min-w-32`}>
+                  <Label className={FILTER_LABEL}>
                     {key === "fromDate" ? "From Date" : "To Date"}
                   </Label>
                   <Input
@@ -925,32 +917,32 @@ export default function EnquiryPage() {
                     onChange={(e) =>
                       setFilters((f) => ({ ...f, [key]: e.target.value }))
                     }
-                    className="w-40"
+                    className={FILTER_INPUT}
                   />
                 </div>
               ))}
-              <div className="space-y-1">
-                <Label className="text-xs">Search across columns</Label>
+              <div className={`${FILTER_FIELD} min-w-32`}>
+                <Label className={FILTER_LABEL}>Search</Label>
                 <div className="relative">
-                  <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <Search className={FILTER_SEARCH_ICON} />
                   <Input
                     placeholder="Search..."
                     value={searchText}
                     onChange={(e) => setSearchText(e.target.value)}
-                    className="w-56 pl-8"
+                    className={`${FILTER_INPUT} pl-7`}
                   />
                 </div>
               </div>
               {FILTER_SELECTS.map(({ label, key, options }) => (
-                <div key={key} className="space-y-1">
-                  <Label className="text-xs">{label}</Label>
+                <div key={key} className={`${FILTER_FIELD} min-w-24`}>
+                  <Label className={FILTER_LABEL}>{label}</Label>
                   <Select
                     value={filters[key] || "ALL"}
                     onValueChange={(v) =>
                       setFilters((f) => ({ ...f, [key]: v === "ALL" ? "" : v }))
                     }
                   >
-                    <SelectTrigger className="w-40">
+                    <SelectTrigger size="sm" className={FILTER_TRIGGER}>
                       <SelectValue placeholder="All" />
                     </SelectTrigger>
                     <SelectContent>
@@ -964,8 +956,8 @@ export default function EnquiryPage() {
                   </Select>
                 </div>
               ))}
-              <div className="space-y-1">
-                <Label className="text-xs">Course</Label>
+              <div className={`${FILTER_FIELD} min-w-28`}>
+                <Label className={FILTER_LABEL}>Course</Label>
                 <Select
                   value={filters.course || "ALL"}
                   onValueChange={(v) =>
@@ -975,7 +967,7 @@ export default function EnquiryPage() {
                     }))
                   }
                 >
-                  <SelectTrigger className="w-48">
+                  <SelectTrigger size="sm" className={FILTER_TRIGGER}>
                     <SelectValue placeholder="All Courses" />
                   </SelectTrigger>
                   <SelectContent>
@@ -988,8 +980,8 @@ export default function EnquiryPage() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-1">
-                <Label className="text-xs">Assigned To</Label>
+              <div className={`${FILTER_FIELD} min-w-24`}>
+                <Label className={FILTER_LABEL}>Assigned To</Label>
                 <Select
                   value={filters.assignedTo || "ALL"}
                   onValueChange={(v) =>
@@ -999,7 +991,7 @@ export default function EnquiryPage() {
                     }))
                   }
                 >
-                  <SelectTrigger className="w-40">
+                  <SelectTrigger size="sm" className={FILTER_TRIGGER}>
                     <SelectValue placeholder="All" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1021,16 +1013,21 @@ export default function EnquiryPage() {
         {isLoading ? (
           <TableSkeleton rows={8} columns={9} />
         ) : (
-          <Card className="border-amber-200/60 overflow-hidden">
-            <CardContent className="p-0">
+          <Card className="gap-0 overflow-hidden border-amber-200/60 py-0">
+            {/* The filter bar and pagination are compact here, so the table
+                can be taller than the shared 100vh-280px cap. */}
+            <CardContent className="p-0 [&_[data-slot=table-container]]:max-h-[calc(100vh-230px)]">
               <TooltipProvider delayDuration={150}>
                 <DataTable
                   columns={columns}
                   data={filteredData}
                   pageSize={50}
+                  compactPagination
                   resetPageKey={`${JSON.stringify(filters)}|${searchText}`}
                   emptyMessage="No enquiries found"
-                  headerClassName="bg-gradient-to-r from-amber-500 to-orange-600"
+                  // Smaller header text (sort buttons included) so the
+                  // columns can be narrower.
+                  headerClassName="bg-gradient-to-r from-amber-500 to-orange-600 [&_th]:text-[11px] [&_th]:tracking-normal [&_th_button]:text-[11px] [&_th_button]:gap-0.5 [&_th_button_svg]:ml-0 [&_th_svg]:size-3!"
                 />
               </TooltipProvider>
             </CardContent>

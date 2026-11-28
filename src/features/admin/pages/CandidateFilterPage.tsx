@@ -40,6 +40,14 @@ import { FilterActions } from "@/components/ui/filter-actions";
 import { adminService } from "@/services/admin.service";
 import { getErrorMessage } from "@/services/api";
 import type { CandidateReportRow } from "@/types/admin.types";
+import {
+  FILTER_BAR,
+  FILTER_FIELD,
+  FILTER_LABEL,
+  FILTER_INPUT,
+  FILTER_TRIGGER,
+  FILTER_SEARCH_ICON,
+} from "@/constants/filter-bar";
 
 const EXP_RANGES = [
   { label: "0-2 Yrs", min: 0, max: 2 },
@@ -317,11 +325,11 @@ export default function CandidateFilterPage() {
 
           <Card className="border-emerald-200/60 bg-gradient-to-r from-emerald-100 to-green-100">
             <CardContent className="pt-4">
-              <div className="flex flex-wrap items-end gap-4">
-                <div className="space-y-1">
-                  <Label className="text-xs">Course</Label>
+              <div className={FILTER_BAR}>
+                <div className={`${FILTER_FIELD} min-w-32`}>
+                  <Label className={FILTER_LABEL}>Course</Label>
                   <Select value={course} onValueChange={setCourse}>
-                    <SelectTrigger className="w-36">
+                    <SelectTrigger size="sm" className={FILTER_TRIGGER}>
                       <SelectValue placeholder="All" />
                     </SelectTrigger>
                     <SelectContent>
@@ -334,10 +342,10 @@ export default function CandidateFilterPage() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-1">
-                  <Label className="text-xs">City</Label>
+                <div className={`${FILTER_FIELD} min-w-32`}>
+                  <Label className={FILTER_LABEL}>City</Label>
                   <Select value={city} onValueChange={setCity}>
-                    <SelectTrigger className="w-36">
+                    <SelectTrigger size="sm" className={FILTER_TRIGGER}>
                       <SelectValue placeholder="All" />
                     </SelectTrigger>
                     <SelectContent>
@@ -350,13 +358,13 @@ export default function CandidateFilterPage() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-1">
-                  <Label className="text-xs">Min IT Exp</Label>
+                <div className={`${FILTER_FIELD} min-w-32`}>
+                  <Label className={FILTER_LABEL}>Min IT Exp</Label>
                   <Select
                     value={expRange || "ALL"}
                     onValueChange={(v) => setExpRange(v === "ALL" ? "" : v)}
                   >
-                    <SelectTrigger className="w-28">
+                    <SelectTrigger size="sm" className={FILTER_TRIGGER}>
                       <SelectValue placeholder="All" />
                     </SelectTrigger>
                     <SelectContent>
@@ -369,37 +377,37 @@ export default function CandidateFilterPage() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-1">
-                  <Label className="text-xs">Min Tech Rating</Label>
+                <div className={`${FILTER_FIELD} min-w-32`}>
+                  <Label className={FILTER_LABEL}>Min Tech Rating</Label>
                   <Input
                     type="number"
                     value={minTech}
                     onChange={(e) => setMinTech(e.target.value)}
-                    className="w-24"
+                    className={FILTER_INPUT}
                     min="1"
                     max="10"
                   />
                 </div>
-                <div className="space-y-1">
-                  <Label className="text-xs">Min Comm Rating</Label>
+                <div className={`${FILTER_FIELD} min-w-32`}>
+                  <Label className={FILTER_LABEL}>Min Comm Rating</Label>
                   <Input
                     type="number"
                     value={minComm}
                     onChange={(e) => setMinComm(e.target.value)}
-                    className="w-24"
+                    className={FILTER_INPUT}
                     min="1"
                     max="10"
                   />
                 </div>
-                <div className="space-y-1 flex-1 min-w-[200px]">
-                  <Label className="text-xs">Search</Label>
+                <div className={`${FILTER_FIELD} min-w-32`}>
+                  <Label className={FILTER_LABEL}>Search</Label>
                   <div className="relative">
-                    <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Search className={FILTER_SEARCH_ICON} />
                     <Input
                       placeholder="Search across columns..."
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      className="pl-9"
+                      className={`${FILTER_INPUT} pl-7`}
                     />
                   </div>
                 </div>

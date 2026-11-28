@@ -24,6 +24,12 @@ import { FilterActions } from "@/components/ui/filter-actions";
 import { adminService } from "@/services/admin.service";
 import { COMPLETION_STATUSES, INSTITUTES, MONTHS } from "@/constants/courses";
 import type { EnrollmentFigureRow } from "@/types/admin.types";
+import {
+  FILTER_BAR,
+  FILTER_FIELD,
+  FILTER_LABEL,
+  FILTER_TRIGGER,
+} from "@/constants/filter-bar";
 
 const INSTITUTE_OPTIONS = ["Combined", ...INSTITUTES] as const;
 const COMPLETION_STATUS_OPTIONS = [
@@ -189,11 +195,11 @@ export default function EnrollmentFiguresPage() {
           />
         </div>
 
-        <div className="flex gap-4 rounded-md border border-violet-200/60 bg-gradient-to-r from-violet-100 to-purple-100 p-4">
-          <div className="space-y-1">
-            <Label className="text-xs">Institute</Label>
+        <div className={`${FILTER_BAR} rounded-md border border-violet-200/60 bg-gradient-to-r from-violet-100 to-purple-100 px-4 py-3`}>
+          <div className={`${FILTER_FIELD} min-w-32`}>
+            <Label className={FILTER_LABEL}>Institute</Label>
             <Select value={institute} onValueChange={setInstitute}>
-              <SelectTrigger className="w-32">
+              <SelectTrigger size="sm" className={FILTER_TRIGGER}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -205,13 +211,13 @@ export default function EnrollmentFiguresPage() {
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Year</Label>
+          <div className={`${FILTER_FIELD} min-w-32`}>
+            <Label className={FILTER_LABEL}>Year</Label>
             <Select
               value={String(year)}
               onValueChange={(v) => setYear(Number(v))}
             >
-              <SelectTrigger className="w-28">
+              <SelectTrigger size="sm" className={FILTER_TRIGGER}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -223,13 +229,13 @@ export default function EnrollmentFiguresPage() {
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Completion Status</Label>
+          <div className={`${FILTER_FIELD} min-w-32`}>
+            <Label className={FILTER_LABEL}>Completion Status</Label>
             <Select
               value={completionStatus}
               onValueChange={setCompletionStatus}
             >
-              <SelectTrigger className="w-36">
+              <SelectTrigger size="sm" className={FILTER_TRIGGER}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

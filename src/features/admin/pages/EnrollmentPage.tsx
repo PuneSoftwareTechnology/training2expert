@@ -9,6 +9,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import {
+  FILTER_BAR,
+  FILTER_FIELD,
+  FILTER_LABEL,
+  FILTER_INPUT,
+  FILTER_TRIGGER,
+  FILTER_SEARCH_ICON,
+} from "@/constants/filter-bar";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -563,7 +571,10 @@ export default function EnrollmentPage() {
                 Enrollment Hub
               </h1>
               <p className="text-sm text-muted-foreground">
-                Monitoring student records and financial health.
+                Monitoring student records and financial health ·{" "}
+                <span className="font-semibold text-foreground">
+                  {filteredItems.length} students
+                </span>
               </p>
             </div>
           </div>
@@ -605,46 +616,42 @@ export default function EnrollmentPage() {
         {/* ================================================================ */}
         {/* Active Filters + Actions Bar */}
         {/* ================================================================ */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-200/60 bg-gradient-to-r from-blue-100 to-indigo-100 p-3">
-          <div className="flex items-center gap-3">
-            <span className="text-sm font-semibold whitespace-nowrap">
-              Total: {filteredItems.length} students
-            </span>
-          </div>
-          <div className="flex flex-wrap items-end gap-2">
-            {/* Date Range */}
-            <div className="space-y-1">
-              <Label className="text-xs">From Date</Label>
+        <div
+          className={`${FILTER_BAR} rounded-lg border border-blue-200/60 bg-gradient-to-r from-blue-100 to-indigo-100 px-4 py-3`}
+        >
+          {(
+            [
+              { key: "from", label: "From Date", value: fromDate, set: setFromDate },
+              { key: "to", label: "To Date", value: toDate, set: setToDate },
+            ] as const
+          ).map((d) => (
+            <div key={d.key} className={`${FILTER_FIELD} min-w-32`}>
+              <Label className={FILTER_LABEL}>{d.label}</Label>
               <Input
                 type="date"
-                value={fromDate}
-                onChange={(e) => setFromDate(e.target.value)}
-                className="h-9 w-40"
+                value={d.value}
+                onChange={(e) => d.set(e.target.value)}
+                className={FILTER_INPUT}
               />
             </div>
-            <div className="space-y-1">
-              <Label className="text-xs">To Date</Label>
-              <Input
-                type="date"
-                value={toDate}
-                onChange={(e) => setToDate(e.target.value)}
-                className="h-9 w-40"
-              />
-            </div>
-            {/* Search */}
+          ))}
+          <div className={`${FILTER_FIELD} min-w-32`}>
+            <Label className={FILTER_LABEL}>Search</Label>
             <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Search className={FILTER_SEARCH_ICON} />
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search across columns..."
-                className="h-9 w-64 pl-9"
+                placeholder="Search..."
+                className={`${FILTER_INPUT} pl-7`}
               />
             </div>
-            {/* Filter Dropdowns */}
-            {filters.map((f) => (
-              <Select key={f.key} value={f.value} onValueChange={f.onChange}>
-                <SelectTrigger className={`h-9 ${f.width}`}>
+          </div>
+          {filters.map((f) => (
+            <div key={f.key} className={`${FILTER_FIELD} min-w-24`}>
+              <Label className={FILTER_LABEL}>{f.placeholder}</Label>
+              <Select value={f.value} onValueChange={f.onChange}>
+                <SelectTrigger size="sm" className={FILTER_TRIGGER}>
                   <SelectValue placeholder={f.placeholder} />
                 </SelectTrigger>
                 <SelectContent>
@@ -656,8 +663,8 @@ export default function EnrollmentPage() {
                   ))}
                 </SelectContent>
               </Select>
-            ))}
-          </div>
+            </div>
+          ))}
         </div>
 
         {/* ================================================================ */}

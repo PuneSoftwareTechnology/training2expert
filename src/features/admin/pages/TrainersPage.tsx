@@ -7,9 +7,11 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { TruncatedText } from "@/components/ui/truncated-text";
+import { FILTER_INPUT, FILTER_SEARCH_ICON } from "@/constants/filter-bar";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   AlertDialog,
@@ -74,7 +76,7 @@ function CourseBadges({ courses }: { courses: string[] }) {
  */
 function BankDetailsCell({ trainer }: { trainer: TrainerWithStats }) {
   const lines: [string, string | null][] = [
-    ["Beneficiary", trainer.beneficiaryName],
+    ["Benf.", trainer.beneficiaryName],
     ["Bank", trainer.bankName],
     ["IFSC", trainer.ifscCode],
     ["A/c", trainer.accountNumber],
@@ -285,7 +287,11 @@ export default function TrainersPage() {
         return (
           <div className="space-y-0.5">
             <div className="flex items-center gap-2">
-              <span className="font-medium">{t.name}</span>
+              <TruncatedText
+                text={t.name}
+                maxWidth="14ch"
+                className="font-medium"
+              />
               {isDuplicate && (
                 <Badge
                   variant="outline"
@@ -296,7 +302,11 @@ export default function TrainersPage() {
               )}
             </div>
             {t.note && (
-              <p className="text-xs text-muted-foreground">{t.note}</p>
+              <TruncatedText
+                text={t.note}
+                maxWidth="20ch"
+                className="text-xs text-muted-foreground"
+              />
             )}
           </div>
         );
@@ -342,11 +352,7 @@ export default function TrainersPage() {
         if (!fees) return <span className="text-muted-foreground">—</span>;
         // Free text like "15k for Agentic AI, 12k for Python" — truncated
         // the same way as Comment, full text on hover.
-        return (
-          <span className="block max-w-[16rem] truncate text-xs" title={fees}>
-            {fees}
-          </span>
-        );
+        return <TruncatedText text={fees} maxWidth="16rem" className="text-xs" />;
       },
     },
     {
@@ -356,13 +362,11 @@ export default function TrainersPage() {
       cell: ({ getValue }) => {
         const comment = getValue<string | null>();
         if (!comment) return <span className="text-muted-foreground">—</span>;
-        // Truncated rather than wrapped: one long comment must not set the
-        // height of every other row. The full text is on hover.
+        // Fixed width, then wraps onto more lines, so the full comment is
+        // readable without widening the column. Line breaks typed in the
+        // comment are kept.
         return (
-          <span
-            className="block max-w-[16rem] truncate text-xs"
-            title={comment}
-          >
+          <span className="block w-64 whitespace-pre-wrap break-words text-xs">
             {comment}
           </span>
         );
@@ -370,25 +374,30 @@ export default function TrainersPage() {
     },
     {
       accessorKey: "enrollmentCount",
+      // Just a count, so a short header and a column sized to fit it.
       header: ({ column }) => (
-        <div className="text-right">
-          <SortableHeader column={column} title="Students" />
-        </div>
+        <SortableHeader
+          column={column}
+          title="Stud."
+          className="ml-0 gap-0.5 px-0.5 has-[>svg]:px-0.5"
+        />
       ),
       cell: ({ row }) => {
         const t = row.original;
         if (t.enrollmentCount === 0) {
-          return <span className="block text-right text-muted-foreground">0</span>;
+          return <span className="block text-center text-muted-foreground">0</span>;
         }
         return (
           <Link
             to={`${ROUTES.ADMIN_TRAINER_PAYMENTS}?trainerId=${t.id}`}
-            className="block text-right font-medium text-blue-600 hover:underline"
+            className="block text-center font-medium text-blue-600 hover:underline"
+            title="Students taught — open their payouts"
           >
             {t.enrollmentCount}
           </Link>
         );
       },
+      meta: { className: "w-px px-1.5" },
     },
     {
       accessorKey: "isActive",
@@ -441,11 +450,26 @@ export default function TrainersPage() {
               <h2 className="text-2xl font-bold">Trainers</h2>
               <p className="text-sm text-muted-foreground">
                 Trainers available on the enrollment form. Only super admins can
-                add or edit them.
+                add or edit them ·{" "}
+                <span className="font-semibold text-foreground">
+                  {filtered.length} trainers
+                </span>
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {/* The only filter on this page, so it lives in the header row
+                instead of a filter bar of its own. */}
+            <div className="relative w-56">
+              <Search className={FILTER_SEARCH_ICON} />
+              <Input
+                placeholder="Search name or code..."
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                className={`${FILTER_INPUT} bg-white pl-7`}
+                aria-label="Search trainers"
+              />
+            </div>
             <FilterActions onRefresh={() => refetch()} isFetching={isFetching} />
             {selectedIds.length > 1 && (
               <Button variant="outline" onClick={() => setMergeOpen(true)}>
@@ -462,49 +486,32 @@ export default function TrainersPage() {
           </div>
         </div>
 
-        <Card className="border-amber-200/60 bg-gradient-to-r from-amber-100 to-orange-200">
-          <CardContent className="pb-3">
-            <div className="flex flex-wrap items-center gap-4">
-              <span className="self-end pb-1.5 text-sm font-semibold whitespace-nowrap">
-                Total: {filtered.length} trainers
-              </span>
-              {duplicateNames.size > 0 && (
-                <span className="self-end pb-1.5 text-xs text-amber-800">
-                  {duplicateNames.size} name
-                  {duplicateNames.size === 1 ? " is" : "s are"} shared by more
-                  than one record — tick two and merge if they are the same
-                  person.
-                </span>
-              )}
-              <div className="ml-auto space-y-1">
-                <Label className="text-xs">Search</Label>
-                <div className="relative">
-                  <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    placeholder="Search name or code..."
-                    value={searchText}
-                    onChange={(e) => setSearchText(e.target.value)}
-                    className="w-56 bg-white pl-8"
-                  />
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+        {duplicateNames.size > 0 && (
+          <p className="rounded-md border border-amber-200/60 bg-amber-50 px-3 py-1.5 text-xs text-amber-800">
+            {duplicateNames.size} name
+            {duplicateNames.size === 1 ? " is" : "s are"} shared by more than
+            one record — tick two and merge if they are the same person.
+          </p>
+        )}
 
         {isLoading ? (
           <TableSkeleton rows={8} columns={12} />
         ) : (
-          <Card className="overflow-hidden border-amber-200/60">
-            <CardContent className="p-0">
-              <DataTable
-                columns={columns}
-                data={filtered}
-                pageSize={50}
-                resetPageKey={searchText}
-                emptyMessage="No trainers yet. Add one to make it selectable on the enrollment form."
-                headerClassName="bg-gradient-to-r from-amber-500 to-orange-600"
-              />
+          <Card className="gap-0 overflow-hidden border-amber-200/60 py-0">
+            {/* Only the header row sits above the table here, so it can be
+                taller than the shared 100vh-280px cap. */}
+            <CardContent className="p-0 [&_[data-slot=table-container]]:max-h-[calc(100vh-200px)]">
+              <TooltipProvider delayDuration={150}>
+                <DataTable
+                  columns={columns}
+                  data={filtered}
+                  pageSize={50}
+                  compactPagination
+                  resetPageKey={searchText}
+                  emptyMessage="No trainers yet. Add one to make it selectable on the enrollment form."
+                  headerClassName="bg-gradient-to-r from-amber-500 to-orange-600"
+                />
+              </TooltipProvider>
             </CardContent>
           </Card>
         )}
