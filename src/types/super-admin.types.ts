@@ -20,6 +20,15 @@ export interface QrCode {
   created_at: string;
 }
 
+/** A name offered in the enquiry sheet's Assigned To dropdown. */
+export interface Assignee {
+  id: string;
+  name: string;
+  /** How many enquiries currently carry this name. */
+  enquiry_count: number;
+  created_at: string;
+}
+
 export interface Course {
   id: string;
   name: string;

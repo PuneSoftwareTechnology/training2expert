@@ -29,6 +29,7 @@ import {
   LEAD_STATUSES,
   MONTHS,
 } from "@/constants/courses";
+import { ASSIGNEES_QUERY_KEY, UNASSIGNED_FILTER } from "@/constants/assignees";
 import type { EnrollmentFigureRow } from "@/types/admin.types";
 
 const INSTITUTE_OPTIONS = ["Combined", ...INSTITUTES] as const;
@@ -58,6 +59,12 @@ export default function EnquiryFiguresPage() {
   const [demoStatus, setDemoStatus] = useState<string>("All");
   const [enquiryType, setEnquiryType] = useState<string>("All");
   const [starred, setStarred] = useState<string>("All");
+  const [assignedTo, setAssignedTo] = useState<string>("All");
+
+  const { data: assignees } = useQuery({
+    queryKey: ASSIGNEES_QUERY_KEY,
+    queryFn: adminService.getAssignees,
+  });
 
   const drillDown = useCallback(
     (course: string | null, month: string | null) => {
@@ -68,6 +75,7 @@ export default function EnquiryFiguresPage() {
       if (demoStatus !== "All") params.set("demoStatus", demoStatus);
       if (enquiryType !== "All") params.set("enquiryType", enquiryType);
       if (starred === "true") params.set("starred", "true");
+      if (assignedTo !== "All") params.set("assignedTo", assignedTo);
       if (month) {
         const monthIdx = MONTHS.indexOf(month as (typeof MONTHS)[number]);
         const lastDay = new Date(year, monthIdx + 1, 0).getDate();
@@ -83,7 +91,16 @@ export default function EnquiryFiguresPage() {
       }
       navigate(`${ROUTES.ADMIN_ENQUIRY}?${params.toString()}`);
     },
-    [navigate, institute, year, leadStatus, demoStatus, enquiryType, starred],
+    [
+      navigate,
+      institute,
+      year,
+      leadStatus,
+      demoStatus,
+      enquiryType,
+      starred,
+      assignedTo,
+    ],
   );
 
   const { data, isLoading, isError, error, refetch } = useQuery({
@@ -97,6 +114,7 @@ export default function EnquiryFiguresPage() {
       demoStatus,
       enquiryType,
       starred,
+      assignedTo,
     ],
     queryFn: () =>
       adminService.getEnquiryFigures(
@@ -106,6 +124,7 @@ export default function EnquiryFiguresPage() {
         demoStatus,
         enquiryType,
         starred === "true",
+        assignedTo,
       ),
   });
 
@@ -221,13 +240,14 @@ export default function EnquiryFiguresPage() {
               setDemoStatus("All");
               setEnquiryType("All");
               setStarred("All");
+              setAssignedTo("All");
             }}
             onRefresh={() => refetch()}
             isFetching={isLoading}
           />
         </div>
 
-        <div className="flex gap-4 rounded-md border border-amber-200/60 bg-gradient-to-r from-amber-100 to-orange-100 p-4">
+        <div className="flex flex-wrap gap-4 rounded-md border border-amber-200/60 bg-gradient-to-r from-amber-100 to-orange-100 p-4">
           <div className="space-y-1">
             <Label className="text-xs">Institute</Label>
             <Select value={institute} onValueChange={setInstitute}>
@@ -316,6 +336,23 @@ export default function EnquiryFiguresPage() {
                 {STARRED_OPTIONS.map((s) => (
                   <SelectItem key={s.value} value={s.value}>
                     {s.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs">Assigned To</Label>
+            <Select value={assignedTo} onValueChange={setAssignedTo}>
+              <SelectTrigger className="w-40">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="All">All</SelectItem>
+                <SelectItem value={UNASSIGNED_FILTER}>Unassigned</SelectItem>
+                {(assignees ?? []).map((a) => (
+                  <SelectItem key={a.id} value={a.name}>
+                    {a.name}
                   </SelectItem>
                 ))}
               </SelectContent>

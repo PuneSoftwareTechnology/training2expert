@@ -21,7 +21,7 @@ import type {
   RecruiterAccount,
   TestAttemptResult,
 } from "@/types/admin.types";
-import type { QrCode, Course } from "@/types/super-admin.types";
+import type { QrCode, Course, Assignee } from "@/types/super-admin.types";
 import type { StudentProfileFull, Evaluation, CvTemplate } from "@/types/student.types";
 import type { DashboardData, DashboardPeriod } from "@/types/dashboard.types";
 
@@ -34,6 +34,8 @@ interface EnquiryFilters {
   course?: string;
   enquiryType?: EnquiryType;
   starred?: "true" | "false";
+  /** A name, or UNASSIGNED_FILTER for enquiries with no one assigned. */
+  assignedTo?: string;
   page?: number;
   limit?: number;
 }
@@ -110,6 +112,20 @@ export const adminService = {
   setEnquiryStarred: async (id: string, starred: boolean) => {
     const response = await api.patch(`/admin/enquiries/${id}/star`, { starred });
     return extractData<Enquiry>(response);
+  },
+
+  /** null clears the field. The server only accepts names on the assignees list. */
+  setEnquiryAssignee: async (id: string, assignedTo: string | null) => {
+    const response = await api.patch(`/admin/enquiries/${id}/assignee`, {
+      assignedTo,
+    });
+    return extractData<Enquiry>(response);
+  },
+
+  /** Names for the Assigned To dropdown and filters. */
+  getAssignees: async () => {
+    const response = await api.get("/admin/assignees");
+    return extractData<Assignee[]>(response);
   },
 
   deleteEnquiry: async (id: string) => {
@@ -335,6 +351,7 @@ export const adminService = {
     demoStatus: string,
     enquiryType: string,
     starredOnly = false,
+    assignedTo = "All",
   ) => {
     const response = await api.get("/admin/reports/enquiry-figures", {
       params: {
@@ -344,6 +361,7 @@ export const adminService = {
         demo_status: demoStatus,
         enquiry_type: enquiryType,
         starred: starredOnly ? "true" : undefined,
+        assigned_to: assignedTo,
       },
     });
     return extractData<EnrollmentFigureRow[]>(response);

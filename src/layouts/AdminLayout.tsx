@@ -22,6 +22,7 @@ import {
   Settings,
   BookOpen,
   UserCog,
+  UserCheck,
   Wallet,
   Receipt,
   X,
@@ -81,11 +82,6 @@ const NAV_ITEMS: NavItem[] = [
     icon: <QrCode className="h-4 w-4" />,
   },
   {
-    label: "Access Management",
-    path: ROUTES.ADMIN_ACCESS_MANAGEMENT,
-    icon: <ShieldCheck className="h-4 w-4" />,
-  },
-  {
     label: "Tests",
     path: ROUTES.ADMIN_TESTS,
     icon: <FileText className="h-4 w-4" />,
@@ -96,16 +92,6 @@ const NAV_ITEMS: NavItem[] = [
     icon: <FileText className="h-4 w-4" />,
   },
   {
-    label: "QR Management",
-    path: ROUTES.ADMIN_QR_MANAGEMENT,
-    icon: <Settings className="h-4 w-4" />,
-  },
-  {
-    label: "Courses",
-    path: ROUTES.ADMIN_COURSES,
-    icon: <BookOpen className="h-4 w-4" />,
-  },
-  {
     label: "Trainers",
     path: ROUTES.ADMIN_TRAINERS,
     icon: <UserCog className="h-4 w-4" />,
@@ -114,6 +100,35 @@ const NAV_ITEMS: NavItem[] = [
     label: "Trainer Payments",
     path: ROUTES.ADMIN_TRAINER_PAYMENTS,
     icon: <Wallet className="h-4 w-4" />,
+  },
+  {
+    // Lists and accounts that feed the rest of the portal. Children are still
+    // filtered per role, so admins and interns see only Access Management here.
+    type: "group",
+    label: "Manage",
+    icon: <Settings className="h-4 w-4" />,
+    children: [
+      {
+        label: "Access Management",
+        path: ROUTES.ADMIN_ACCESS_MANAGEMENT,
+        icon: <ShieldCheck className="h-4 w-4" />,
+      },
+      {
+        label: "Assignee",
+        path: ROUTES.ADMIN_ASSIGNEES,
+        icon: <UserCheck className="h-4 w-4" />,
+      },
+      {
+        label: "Courses",
+        path: ROUTES.ADMIN_COURSES,
+        icon: <BookOpen className="h-4 w-4" />,
+      },
+      {
+        label: "QR Management",
+        path: ROUTES.ADMIN_QR_MANAGEMENT,
+        icon: <QrCode className="h-4 w-4" />,
+      },
+    ],
   },
   {
     type: "group",

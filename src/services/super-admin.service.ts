@@ -1,5 +1,10 @@
 import { api, extractData } from "./api";
-import type { AdminAccount, QrCode, Course } from "@/types/super-admin.types";
+import type {
+  AdminAccount,
+  QrCode,
+  Course,
+  Assignee,
+} from "@/types/super-admin.types";
 import type { CourseType } from "@/types/common.types";
 
 /** Roles a super admin can hand out from the Access Management screen. */
@@ -116,5 +121,21 @@ export const superAdminService = {
   deleteCourse: async (id: string) => {
     const response = await api.delete(`/super-admin/courses/${id}`);
     return extractData<{ id: string }>(response);
+  },
+
+  // Assigned To names (Super Admin)
+  getAssignees: async () => {
+    const response = await api.get("/super-admin/assignees");
+    return extractData<Assignee[]>(response);
+  },
+
+  createAssignee: async (name: string) => {
+    const response = await api.post("/super-admin/assignees", { name });
+    return extractData<Assignee>(response);
+  },
+
+  deleteAssignee: async (id: string) => {
+    const response = await api.delete(`/super-admin/assignees/${id}`);
+    return extractData<{ id: string; name: string }>(response);
   },
 };

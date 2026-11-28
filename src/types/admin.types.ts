@@ -23,6 +23,7 @@ export interface Enquiry {
   demo_date?: string;
   comment?: string;
   is_starred?: boolean;
+  assigned_to?: string | null;
 }
 
 export interface Enrollment {

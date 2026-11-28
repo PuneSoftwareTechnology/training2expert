@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useMemo, useEffect, useCallback, memo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -60,6 +60,7 @@ import {
   DEMO_STATUSES,
   ENQUIRY_TYPES,
 } from "@/constants/courses";
+import { ASSIGNEES_QUERY_KEY, UNASSIGNED_FILTER } from "@/constants/assignees";
 import type {
   LeadStatus,
   DemoStatus,
@@ -172,8 +173,63 @@ function wrapLine(text: string, limit: number): string {
   return lines.join("\n");
 }
 
+/** Radix Select can't hold "", so clearing the field goes through this value. */
+const CLEAR_ASSIGNEE = "__clear__";
+
+/**
+ * Inline Assigned To picker. Anyone on the enquiry sheet can set or clear it.
+ * A name since removed from the master list is still shown for this row.
+ */
+const AssigneeCell = memo(function AssigneeCell({
+  id,
+  value,
+  names,
+  onChange,
+}: {
+  id: string;
+  value: string | null | undefined;
+  names: string[];
+  onChange: (args: { id: string; assignedTo: string | null }) => void;
+}) {
+  const options = value && !names.includes(value) ? [value, ...names] : names;
+  return (
+    <Select
+      value={value ?? ""}
+      onValueChange={(v) =>
+        onChange({ id, assignedTo: v === CLEAR_ASSIGNEE ? null : v })
+      }
+    >
+      <SelectTrigger
+        className="h-8 w-32 text-xs"
+        aria-label="Assigned to"
+        title={value ?? undefined}
+      >
+        <SelectValue placeholder="—" />
+      </SelectTrigger>
+      <SelectContent>
+        {value && (
+          <SelectItem value={CLEAR_ASSIGNEE} className="text-muted-foreground">
+            Clear
+          </SelectItem>
+        )}
+        {options.map((n) => (
+          <SelectItem key={n} value={n}>
+            {n}
+          </SelectItem>
+        ))}
+        {options.length === 0 && (
+          <div className="px-2 py-1.5 text-xs text-muted-foreground">
+            No names yet. A super admin adds them under Manage → Assignee.
+          </div>
+        )}
+      </SelectContent>
+    </Select>
+  );
+});
+
 function exportEnquiriesCsv(items: Enquiry[]) {
   const headers = [
+    "Assigned To",
     "Date",
     "Name",
     "Phone",
@@ -197,6 +253,7 @@ function exportEnquiriesCsv(items: Enquiry[]) {
   const rows = items.map((e) => {
     const raw = e as unknown as Record<string, string>;
     return [
+      e.assigned_to ?? "",
       e.enquiry_date ? formatDate(e.enquiry_date) : "",
       e.name,
       e.phone,
@@ -246,6 +303,7 @@ export default function EnquiryPage() {
     course: searchParams.get("course") ?? "",
     enquiryType: searchParams.get("enquiryType") ?? "",
     starred: searchParams.get("starred") ?? "",
+    assignedTo: searchParams.get("assignedTo") ?? "",
   }));
 
   useEffect(() => {
@@ -275,8 +333,19 @@ export default function EnquiryPage() {
         course: filters.course || undefined,
         enquiryType: (filters.enquiryType as EnquiryType) || undefined,
         starred: (filters.starred as "true" | "false") || undefined,
+        assignedTo: filters.assignedTo || undefined,
       }),
   });
+
+  const { data: assignees } = useQuery({
+    queryKey: ASSIGNEES_QUERY_KEY,
+    queryFn: adminService.getAssignees,
+  });
+
+  const assigneeNames = useMemo(
+    () => (assignees ?? []).map((a) => a.name),
+    [assignees],
+  );
 
   const { data: masterCourses, isLoading: coursesLoading } = useQuery({
     queryKey: ["admin", "master-courses", "ENQUIRY"],
@@ -373,6 +442,37 @@ export default function EnquiryPage() {
     },
   });
 
+  // Same optimistic pattern as the star.
+  const assigneeMutation = useMutation({
+    mutationFn: ({ id, assignedTo }: { id: string; assignedTo: string | null }) =>
+      adminService.setEnquiryAssignee(id, assignedTo),
+    onMutate: ({ id, assignedTo }) => {
+      queryClient.setQueryData<typeof data>(enquiriesKey, (old) =>
+        old
+          ? {
+              ...old,
+              items: old.items.map((e) =>
+                e.id === id ? { ...e, assigned_to: assignedTo } : e,
+              ),
+            }
+          : old,
+      );
+    },
+    onError: (err) => {
+      toast.error(getErrorMessage(err));
+      queryClient.invalidateQueries({ queryKey: ["admin", "enquiries"] });
+    },
+    onSuccess: () => {
+      if (filters.assignedTo) {
+        queryClient.invalidateQueries({ queryKey: ["admin", "enquiries"] });
+      }
+      queryClient.invalidateQueries({
+        queryKey: ["admin", "reports", "enquiry-figures"],
+      });
+      queryClient.invalidateQueries({ queryKey: ["super-admin", "assignees"] });
+    },
+  });
+
   const sendEmailMutation = useMutation({
     mutationFn: () =>
       adminService.sendEnquiryBulkEmail(
@@ -451,6 +551,7 @@ export default function EnquiryPage() {
   };
 
   const toggleStar = starMutation.mutate;
+  const assignEnquiry = assigneeMutation.mutate;
 
   const filteredData = useMemo(() => {
     const items = data?.items ?? [];
@@ -465,6 +566,7 @@ export default function EnquiryPage() {
         e.institute,
         ENQUIRY_TYPES.find((t) => t.value === e.enquiry_type)?.label,
         e.comment,
+        e.assigned_to,
       ]
         .filter(Boolean)
         .some((v) => v!.toLowerCase().includes(term)),
@@ -500,6 +602,20 @@ export default function EnquiryPage() {
         );
       },
       enableSorting: false,
+    },
+    {
+      accessorKey: "assigned_to",
+      header: ({ column }) => (
+        <SortableHeader column={column} title="Assigned To" />
+      ),
+      cell: ({ row }) => (
+        <AssigneeCell
+          id={row.original.id}
+          value={row.original.assigned_to}
+          names={assigneeNames}
+          onChange={assignEnquiry}
+        />
+      ),
     },
     {
       id: "select",
@@ -550,15 +666,35 @@ export default function EnquiryPage() {
       ),
     },
     { accessorKey: "phone", header: "Phone" },
+    // Email and Course are capped and truncated (full text on hover) so the
+    // wider columns to their right stay on screen.
     {
       accessorKey: "email",
       header: "Email",
-      cell: ({ getValue }) => getValue<string>() || "-",
+      cell: ({ getValue }) => {
+        const v = getValue<string>();
+        return v ? (
+          <span className="block max-w-[150px] truncate" title={v}>
+            {v}
+          </span>
+        ) : (
+          "-"
+        );
+      },
     },
     {
       accessorKey: "course",
       header: "Course",
-      cell: ({ getValue }) => getValue<string>() || "-",
+      cell: ({ getValue }) => {
+        const v = getValue<string>();
+        return v ? (
+          <span className="block max-w-[110px] truncate" title={v}>
+            {v}
+          </span>
+        ) : (
+          "-"
+        );
+      },
     },
     {
       accessorKey: "institute",
@@ -670,6 +806,8 @@ export default function EnquiryPage() {
     toggleAll,
     toggleSelect,
     toggleStar,
+    assignEnquiry,
+    assigneeNames,
     openEdit,
     openEmailDialog,
   ]);
@@ -706,6 +844,7 @@ export default function EnquiryPage() {
                   course: "",
                   enquiryType: "",
                   starred: "",
+                  assignedTo: "",
                 });
                 setSearchText("");
                 queryClient.invalidateQueries({
@@ -805,6 +944,40 @@ export default function EnquiryPage() {
                     {courses.map((c) => (
                       <SelectItem key={c} value={c}>
                         {c}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Assigned To</Label>
+                <Select
+                  value={filters.assignedTo || "ALL"}
+                  onValueChange={(v) =>
+                    setFilters((f) => ({
+                      ...f,
+                      assignedTo: v === "ALL" ? "" : v,
+                    }))
+                  }
+                >
+                  <SelectTrigger className="w-40">
+                    <SelectValue placeholder="All" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL">All</SelectItem>
+                    <SelectItem value={UNASSIGNED_FILTER}>Unassigned</SelectItem>
+                    {/* Keep a drilled-down name selectable even if it was
+                        removed from the list. */}
+                    {filters.assignedTo &&
+                      filters.assignedTo !== UNASSIGNED_FILTER &&
+                      !assigneeNames.includes(filters.assignedTo) && (
+                        <SelectItem value={filters.assignedTo}>
+                          {filters.assignedTo}
+                        </SelectItem>
+                      )}
+                    {assigneeNames.map((n) => (
+                      <SelectItem key={n} value={n}>
+                        {n}
                       </SelectItem>
                     ))}
                   </SelectContent>

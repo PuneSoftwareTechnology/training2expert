@@ -26,6 +26,8 @@ export const ADMIN_ROUTE_ROLES: Record<string, Role[]> = {
   [ROUTES.ADMIN_RESUME_TEMPLATES]: ADMIN_AND_SUPER,
   [ROUTES.ADMIN_QR_MANAGEMENT]: [ROLES.SUPER_ADMIN],
   [ROUTES.ADMIN_COURSES]: [ROLES.SUPER_ADMIN],
+  // Everyone picks from the Assigned To list; only super admins maintain it.
+  [ROUTES.ADMIN_ASSIGNEES]: [ROLES.SUPER_ADMIN],
   // Only super admins create trainers; admins select them from the dropdown on
   // the enrollment form, which needs no screen of its own.
   [ROUTES.ADMIN_TRAINERS]: [ROLES.SUPER_ADMIN],

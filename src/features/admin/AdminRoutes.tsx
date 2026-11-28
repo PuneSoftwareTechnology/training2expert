@@ -28,6 +28,7 @@ const TestManagementPage = lazy(() => import("./pages/TestManagementPage"));
 const ResumeTemplatesPage = lazy(() => import("./pages/ResumeTemplatesPage"));
 const QrManagementPage = lazy(() => import("./pages/QrManagementPage"));
 const CoursesPage = lazy(() => import("./pages/CoursesPage"));
+const AssigneesPage = lazy(() => import("./pages/AssigneesPage"));
 const TrainersPage = lazy(() => import("./pages/TrainersPage"));
 const TrainerPaymentsPage = lazy(() => import("./pages/TrainerPaymentsPage"));
 const TrainerPaymentFiguresPage = lazy(
@@ -137,6 +138,10 @@ export default function AdminRoutes() {
           <Route
             path="courses"
             element={guard(ROUTES.ADMIN_COURSES, <CoursesPage />)}
+          />
+          <Route
+            path="assignees"
+            element={guard(ROUTES.ADMIN_ASSIGNEES, <AssigneesPage />)}
           />
           <Route
             path="trainers"
