@@ -176,22 +176,32 @@ function wrapLine(text: string, limit: number): string {
 /** Radix Select can't hold "", so clearing the field goes through this value. */
 const CLEAR_ASSIGNEE = "__clear__";
 
+interface AssigneeOption {
+  value: string; // user id
+  label: string; // user name
+}
+
 /**
  * Inline Assigned To picker. Anyone on the enquiry sheet can set or clear it.
- * A name since removed from the master list is still shown for this row.
+ * Someone since removed from the Assignee list still shows on rows they hold.
  */
 const AssigneeCell = memo(function AssigneeCell({
   id,
   value,
-  names,
+  valueName,
+  people,
   onChange,
 }: {
   id: string;
   value: string | null | undefined;
-  names: string[];
+  valueName: string | null | undefined;
+  people: AssigneeOption[];
   onChange: (args: { id: string; assignedTo: string | null }) => void;
 }) {
-  const options = value && !names.includes(value) ? [value, ...names] : names;
+  const options =
+    value && !people.some((p) => p.value === value)
+      ? [{ value, label: valueName ?? "Removed user" }, ...people]
+      : people;
   return (
     <Select
       value={value ?? ""}
@@ -202,7 +212,7 @@ const AssigneeCell = memo(function AssigneeCell({
       <SelectTrigger
         className="h-8 w-32 text-xs"
         aria-label="Assigned to"
-        title={value ?? undefined}
+        title={valueName ?? undefined}
       >
         <SelectValue placeholder="—" />
       </SelectTrigger>
@@ -212,14 +222,14 @@ const AssigneeCell = memo(function AssigneeCell({
             Clear
           </SelectItem>
         )}
-        {options.map((n) => (
-          <SelectItem key={n} value={n}>
-            {n}
+        {options.map((o) => (
+          <SelectItem key={o.value} value={o.value}>
+            {o.label}
           </SelectItem>
         ))}
         {options.length === 0 && (
           <div className="px-2 py-1.5 text-xs text-muted-foreground">
-            No names yet. A super admin adds them under Manage → Assignee.
+            No one yet. A super admin adds staff under Manage → Assignee.
           </div>
         )}
       </SelectContent>
@@ -253,7 +263,7 @@ function exportEnquiriesCsv(items: Enquiry[]) {
   const rows = items.map((e) => {
     const raw = e as unknown as Record<string, string>;
     return [
-      e.assigned_to ?? "",
+      e.assigned_to_name ?? "",
       e.enquiry_date ? formatDate(e.enquiry_date) : "",
       e.name,
       e.phone,
@@ -342,8 +352,8 @@ export default function EnquiryPage() {
     queryFn: adminService.getAssignees,
   });
 
-  const assigneeNames = useMemo(
-    () => (assignees ?? []).map((a) => a.name),
+  const assigneeOptions = useMemo<AssigneeOption[]>(
+    () => (assignees ?? []).map((a) => ({ value: a.user_id, label: a.name })),
     [assignees],
   );
 
@@ -452,7 +462,15 @@ export default function EnquiryPage() {
           ? {
               ...old,
               items: old.items.map((e) =>
-                e.id === id ? { ...e, assigned_to: assignedTo } : e,
+                e.id === id
+                  ? {
+                      ...e,
+                      assigned_to: assignedTo,
+                      assigned_to_name:
+                        assigneeOptions.find((o) => o.value === assignedTo)
+                          ?.label ?? null,
+                    }
+                  : e,
               ),
             }
           : old,
@@ -566,7 +584,7 @@ export default function EnquiryPage() {
         e.institute,
         ENQUIRY_TYPES.find((t) => t.value === e.enquiry_type)?.label,
         e.comment,
-        e.assigned_to,
+        e.assigned_to_name,
       ]
         .filter(Boolean)
         .some((v) => v!.toLowerCase().includes(term)),
@@ -604,7 +622,8 @@ export default function EnquiryPage() {
       enableSorting: false,
     },
     {
-      accessorKey: "assigned_to",
+      id: "assigned_to",
+      accessorFn: (e) => e.assigned_to_name ?? "",
       header: ({ column }) => (
         <SortableHeader column={column} title="Assigned To" />
       ),
@@ -612,7 +631,8 @@ export default function EnquiryPage() {
         <AssigneeCell
           id={row.original.id}
           value={row.original.assigned_to}
-          names={assigneeNames}
+          valueName={row.original.assigned_to_name}
+          people={assigneeOptions}
           onChange={assignEnquiry}
         />
       ),
@@ -807,7 +827,7 @@ export default function EnquiryPage() {
     toggleSelect,
     toggleStar,
     assignEnquiry,
-    assigneeNames,
+    assigneeOptions,
     openEdit,
     openEmailDialog,
   ]);
@@ -966,18 +986,9 @@ export default function EnquiryPage() {
                   <SelectContent>
                     <SelectItem value="ALL">All</SelectItem>
                     <SelectItem value={UNASSIGNED_FILTER}>Unassigned</SelectItem>
-                    {/* Keep a drilled-down name selectable even if it was
-                        removed from the list. */}
-                    {filters.assignedTo &&
-                      filters.assignedTo !== UNASSIGNED_FILTER &&
-                      !assigneeNames.includes(filters.assignedTo) && (
-                        <SelectItem value={filters.assignedTo}>
-                          {filters.assignedTo}
-                        </SelectItem>
-                      )}
-                    {assigneeNames.map((n) => (
-                      <SelectItem key={n} value={n}>
-                        {n}
+                    {assigneeOptions.map((o) => (
+                      <SelectItem key={o.value} value={o.value}>
+                        {o.label}
                       </SelectItem>
                     ))}
                   </SelectContent>

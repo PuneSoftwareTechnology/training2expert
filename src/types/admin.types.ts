@@ -23,7 +23,9 @@ export interface Enquiry {
   demo_date?: string;
   comment?: string;
   is_starred?: boolean;
+  /** User id of the staff member the enquiry is assigned to. */
   assigned_to?: string | null;
+  assigned_to_name?: string | null;
 }
 
 export interface Enrollment {

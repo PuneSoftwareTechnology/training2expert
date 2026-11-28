@@ -20,13 +20,24 @@ export interface QrCode {
   created_at: string;
 }
 
-/** A name offered in the enquiry sheet's Assigned To dropdown. */
+/** A staff account offered in the enquiry sheet's Assigned To dropdown. */
 export interface Assignee {
   id: string;
+  user_id: string;
   name: string;
-  /** How many enquiries currently carry this name. */
+  email: string;
+  role: string;
+  /** How many enquiries are currently assigned to this user. */
   enquiry_count: number;
   created_at: string;
+}
+
+/** A staff account (Access Management user) not yet on the Assignee list. */
+export interface AssigneeCandidate {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
 }
 
 export interface Course {

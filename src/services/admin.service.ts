@@ -34,7 +34,7 @@ interface EnquiryFilters {
   course?: string;
   enquiryType?: EnquiryType;
   starred?: "true" | "false";
-  /** A name, or UNASSIGNED_FILTER for enquiries with no one assigned. */
+  /** A user id, or UNASSIGNED_FILTER for enquiries with no one assigned. */
   assignedTo?: string;
   page?: number;
   limit?: number;
@@ -114,7 +114,7 @@ export const adminService = {
     return extractData<Enquiry>(response);
   },
 
-  /** null clears the field. The server only accepts names on the assignees list. */
+  /** userId from the Assigned To list, or null to clear the field. */
   setEnquiryAssignee: async (id: string, assignedTo: string | null) => {
     const response = await api.patch(`/admin/enquiries/${id}/assignee`, {
       assignedTo,
@@ -122,7 +122,7 @@ export const adminService = {
     return extractData<Enquiry>(response);
   },
 
-  /** Names for the Assigned To dropdown and filters. */
+  /** Staff accounts for the Assigned To dropdown and filters. */
   getAssignees: async () => {
     const response = await api.get("/admin/assignees");
     return extractData<Assignee[]>(response);

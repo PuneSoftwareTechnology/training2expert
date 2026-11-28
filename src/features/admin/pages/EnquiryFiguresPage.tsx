@@ -351,7 +351,7 @@ export default function EnquiryFiguresPage() {
                 <SelectItem value="All">All</SelectItem>
                 <SelectItem value={UNASSIGNED_FILTER}>Unassigned</SelectItem>
                 {(assignees ?? []).map((a) => (
-                  <SelectItem key={a.id} value={a.name}>
+                  <SelectItem key={a.id} value={a.user_id}>
                     {a.name}
                   </SelectItem>
                 ))}

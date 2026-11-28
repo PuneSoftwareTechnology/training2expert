@@ -4,6 +4,7 @@ import type {
   QrCode,
   Course,
   Assignee,
+  AssigneeCandidate,
 } from "@/types/super-admin.types";
 import type { CourseType } from "@/types/common.types";
 
@@ -123,14 +124,20 @@ export const superAdminService = {
     return extractData<{ id: string }>(response);
   },
 
-  // Assigned To names (Super Admin)
+  // Assigned To list (Super Admin): staff accounts allowed in the dropdown
   getAssignees: async () => {
     const response = await api.get("/super-admin/assignees");
     return extractData<Assignee[]>(response);
   },
 
-  createAssignee: async (name: string) => {
-    const response = await api.post("/super-admin/assignees", { name });
+  /** Staff accounts not yet on the list. */
+  getAssigneeCandidates: async () => {
+    const response = await api.get("/super-admin/assignees/candidates");
+    return extractData<AssigneeCandidate[]>(response);
+  },
+
+  createAssignee: async (userId: string) => {
+    const response = await api.post("/super-admin/assignees", { userId });
     return extractData<Assignee>(response);
   },
 
