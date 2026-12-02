@@ -7,6 +7,7 @@ import { TableCell, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { formatCurrency, formatDate } from "@/utils/format";
 import { TRAINER_PAYMENT_STATUS_LABELS } from "@/constants/trainer-payment-table";
+import { completionStatusLabel } from "@/constants/courses";
 import type {
   TrainerPaymentStatus,
   TrainerPayoutRow as Row,
@@ -141,7 +142,7 @@ function TrainerPayoutRowComponent({
       </TableCell>
       <TableCell className="border-r border-border">
         <Badge variant={completionVariant(row.completionStatus)}>
-          {row.completionStatus}
+          {completionStatusLabel(row.completionStatus)}
         </Badge>
       </TableCell>
 

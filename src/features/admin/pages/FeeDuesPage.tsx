@@ -23,7 +23,7 @@ import { FilterActions } from "@/components/ui/filter-actions";
 
 import { adminService } from "@/services/admin.service";
 import { formatCurrency } from "@/utils/format";
-import { FEE_DUE_FILTERS } from "@/constants/courses";
+import { FEE_DUE_FILTERS, completionStatusLabel } from "@/constants/courses";
 import {
   FILTER_BAR,
   FILTER_FIELD,
@@ -56,7 +56,7 @@ const columns: ColumnDef<FeeDueRow>[] = [
           : status === "ACTIVE"
             ? ("default" as const)
             : ("warning" as const);
-      return <Badge variant={variant}>{status}</Badge>;
+      return <Badge variant={variant}>{completionStatusLabel(status)}</Badge>;
     },
   },
   {
@@ -251,7 +251,7 @@ export default function FeeDuesPage() {
       "No of Days",
     ];
     const rows = filteredData.map((r) => [
-      r.completionStatus,
+      completionStatusLabel(r.completionStatus),
       r.name,
       r.institute,
       r.course,

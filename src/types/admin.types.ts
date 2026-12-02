@@ -108,6 +108,7 @@ export interface CandidateReportRow {
 }
 
 export type RecruiterHiddenReason =
+  | "NOT_READY"
   | "PLACED"
   | "NOT_LOOKING"
   | "NOT_RESPONDING"

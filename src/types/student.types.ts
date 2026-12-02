@@ -154,6 +154,8 @@ export interface SubmitTestResponse {
 export interface RecruiterCandidate {
   id: string;
   name: string;
+  /** Highest qualification: post-graduation if any, else graduation. */
+  education: string | null;
   course: string;
   completionStatus: string;
   city?: string;

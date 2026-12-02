@@ -5,6 +5,8 @@ export const RECRUITER_HIDDEN_REASONS: {
   value: RecruiterHiddenReason;
   label: string;
 }[] = [
+  // New students start here until an admin includes them
+  { value: "NOT_READY", label: "Not ready yet" },
   { value: "PLACED", label: "Placed" },
   { value: "NOT_LOOKING", label: "Not looking for a job" },
   { value: "NOT_RESPONDING", label: "Not responding" },

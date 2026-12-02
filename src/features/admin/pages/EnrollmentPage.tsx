@@ -40,7 +40,7 @@ import { adminService } from "@/services/admin.service";
 import { getErrorMessage } from "@/services/api";
 import { useCourseOptions } from "@/hooks/useCourseOptions";
 import { formatDate } from "@/utils/format";
-import { ENROLLMENT_STATUSES, INSTITUTES } from "@/constants/courses";
+import { ENROLLMENT_STATUSES, INSTITUTES, completionStatusLabel } from "@/constants/courses";
 import { COLUMN_GROUPS, SUB_COLUMNS } from "@/constants/enrollment-table";
 import type { EnrollmentStatus, Institute } from "@/types/common.types";
 import type { Enrollment } from "@/types/admin.types";
@@ -99,7 +99,7 @@ function exportEnrollmentsCsv(items: Enrollment[]) {
       e.trainer,
       fmtDate(e.start_date),
       fmtDate(e.end_date),
-      e.completion_status,
+      completionStatusLabel(e.completion_status),
       e.total_fee,
       e.installment1_amount ?? "",
       fmtDate(e.installment1_date),
@@ -266,7 +266,7 @@ export default function EnrollmentPage() {
   if (filterCompletion !== "ALL") {
     const completionLabel =
       filterCompletion === "ACTIVE"
-        ? "Active"
+        ? "In Progress"
         : filterCompletion === "DROPOUT"
           ? "Dropout"
           : filterCompletion === "COMPLETED"
@@ -449,7 +449,7 @@ export default function EnrollmentPage() {
           e.trainer,
           e.institute,
           e.enrollment_status,
-          e.completion_status,
+          completionStatusLabel(e.completion_status),
           e.placement_status,
           e.company_name,
         ]
@@ -526,7 +526,7 @@ export default function EnrollmentPage() {
       value: filterCompletion,
       onChange: setFilterCompletion,
       options: [
-        { value: "ACTIVE", label: "Active" },
+        { value: "ACTIVE", label: "In Progress" },
         { value: "COMPLETED", label: "Completed" },
         { value: "DROPOUT", label: "Dropout" },
       ],

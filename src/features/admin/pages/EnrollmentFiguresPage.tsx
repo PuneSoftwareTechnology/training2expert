@@ -34,7 +34,7 @@ import {
 const INSTITUTE_OPTIONS = ["Combined", ...INSTITUTES] as const;
 const COMPLETION_STATUS_OPTIONS = [
   { value: "All", label: "All" },
-  ...COMPLETION_STATUSES.filter((s) => s.value !== "IN_PROGRESS"),
+  ...COMPLETION_STATUSES,
 ] as const;
 
 export default function EnrollmentFiguresPage() {

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Download, Star, MapPin, Briefcase, Users, CheckSquare,
-  Mail, User, ExternalLink, Trash2, ListChecks, Search,
+  Mail, User, ExternalLink, Trash2, ListChecks, Search, GraduationCap,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { ColumnDef } from '@tanstack/react-table';
@@ -21,7 +21,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { DataTable, SortableHeader } from '@/components/ui/data-table';
+import { DataTable, SortableHeader, serialNumberColumn } from '@/components/ui/data-table';
 import { FilterActions } from '@/components/ui/filter-actions';
 import { TableSkeleton } from '@/components/loaders/TableSkeleton';
 import { QueryError } from '@/components/errors/QueryError';
@@ -33,8 +33,7 @@ import { formatExperience } from '@/utils/format';
 import { ProfileDialog } from './ProfileDialog';
 import type { RecruiterCandidate } from '@/types/student.types';
 import { TablePagination } from '@/components/ui/table-pagination';
-import { CourseStatusBadge } from '@/components/ui/course-status-badge';
-import { usePagination } from '@/hooks/usePagination';
+import { DEFAULT_PAGE_SIZE, usePagination } from '@/hooks/usePagination';
 import { COURSE_STATUS_FILTERS } from '@/constants/course-status';
 import { getTechnicalScore, scorePillClass } from '@/utils/technical-score';
 
@@ -185,7 +184,7 @@ export function CandidateExplorer({ mode }: Props) {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return list;
     return list.filter((c) =>
-      [c.name, c.course, c.city, c.area].some((v) => v?.toLowerCase().includes(q)),
+      [c.name, c.education, c.course, c.city, c.area].some((v) => v?.toLowerCase().includes(q)),
     );
   }, [allCandidates, searchQuery]);
   // Mobile cards show one page at a time; the desktop table paginates itself
@@ -287,10 +286,7 @@ export function CandidateExplorer({ mode }: Props) {
   };
 
   const columns: ColumnDef<RecruiterCandidate>[] = [
-    {
-      id: 'sno', header: 'S.No', enableSorting: false,
-      cell: ({ row }) => <span className="text-muted-foreground">{row.index + 1}</span>,
-    },
+    serialNumberColumn<RecruiterCandidate>(),
     {
       id: 'select', enableSorting: false,
       header: () => (
@@ -313,11 +309,11 @@ export function CandidateExplorer({ mode }: Props) {
       header: ({ column }) => <SortableHeader column={column} title="Name" />,
       cell: ({ getValue }) => <span className="font-medium">{getValue<string>()}</span>,
     },
-    { accessorKey: 'course', header: 'Course' },
-    {
-      id: 'courseStatus', header: 'Course Status', enableSorting: false,
-      cell: ({ row }) => <CourseStatusBadge status={row.original.completionStatus} />,
-    },
+    // Highest qualification (e.g. MBA, else B.Tech)
+    { accessorKey: 'education', header: 'Education', cell: ({ getValue }) => getValue<string>() ?? '-' },
+    // Recruiters see the course as the candidate's skill. Course Status is
+    // hidden from them; completed candidates are simply listed first.
+    { accessorKey: 'course', header: 'Skill' },
     { accessorKey: 'city', header: 'City', cell: ({ getValue }) => getValue<string>() ?? '-' },
     { accessorKey: 'area', header: 'Area', cell: ({ getValue }) => getValue<string>() ?? '-' },
     {
@@ -417,7 +413,7 @@ export function CandidateExplorer({ mode }: Props) {
             <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end">
               <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-end sm:gap-2">
                 <div className="space-y-0.5">
-                  <Label className="text-[11px] text-muted-foreground">Course</Label>
+                  <Label className="text-[11px] text-muted-foreground">Skill</Label>
                   <Select value={filters.course || 'ALL'} onValueChange={(v) => setFilter('course', v === 'ALL' ? '' : v)}>
                     <SelectTrigger className="h-8 w-full text-xs sm:w-32"><SelectValue placeholder="All" /></SelectTrigger>
                     <SelectContent>
@@ -503,7 +499,7 @@ export function CandidateExplorer({ mode }: Props) {
                     <Input
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Name, course, city, area..."
+                      placeholder="Name, skill, education, city..."
                       className="h-8 w-full pl-7 text-xs sm:w-48"
                     />
                   </div>
@@ -597,7 +593,7 @@ export function CandidateExplorer({ mode }: Props) {
             <div className="hidden md:block">
               <Card>
                 <CardContent className="p-0">
-                  <DataTable columns={columns} data={candidates} emptyMessage={emptyMsg} headerClassName={tableHeaderClass} />
+                  <DataTable columns={columns} data={candidates} pageSize={DEFAULT_PAGE_SIZE} emptyMessage={emptyMsg} headerClassName={tableHeaderClass} />
                 </CardContent>
               </Card>
             </div>
@@ -647,6 +643,11 @@ export function CandidateExplorer({ mode }: Props) {
                           <span className="flex items-center gap-1">
                             <Briefcase className="h-3 w-3" /> {c.course}
                           </span>
+                          {c.education && (
+                            <span className="flex items-center gap-1">
+                              <GraduationCap className="h-3 w-3" /> {c.education}
+                            </span>
+                          )}
                           {c.city && (
                             <span className="flex items-center gap-1">
                               <MapPin className="h-3 w-3" /> {c.city}
@@ -656,7 +657,6 @@ export function CandidateExplorer({ mode }: Props) {
                           <span>Exp: {formatExperience(c.itExperienceYears, c.itExperienceMonths)}</span>
                         </div>
                         <div className="mt-1 flex flex-wrap gap-1.5 text-xs">
-                          <CourseStatusBadge status={c.completionStatus} />
                           <span className={`inline-flex items-center rounded-full border px-2 py-0.5 font-medium ${scorePillClass(getTechnicalScore(c).pct)}`}>
                             Technical: {getTechnicalScore(c).text}
                           </span>

@@ -163,7 +163,7 @@ export function EnrollmentSection({ data }: EnrollmentSectionProps) {
                     className="flex flex-col items-center rounded-lg border p-2 text-center"
                   >
                     <span className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${colorClass}`}>
-                      {item.status.replace("_", " ")}
+                      {item.status === "ACTIVE" ? "IN PROGRESS" : item.status.replace("_", " ")}
                     </span>
                     <span className="mt-1 text-lg font-bold">{item.count}</span>
                   </div>

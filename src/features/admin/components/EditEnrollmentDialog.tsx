@@ -81,7 +81,7 @@ function enrollmentToFields(e: Enrollment): EditFields {
     trainer_id: e.trainer_id || "",
     start_date: toDateInputValue(e.start_date),
     end_date: toDateInputValue(e.end_date),
-    completion_status: e.completion_status || "IN_PROGRESS",
+    completion_status: e.completion_status || "ACTIVE",
     total_fee: Number(e.total_fee) || 0,
     installment1_amount: Number(e.installment1_amount) || 0,
     installment1_date: toDateInputValue(e.installment1_date),
@@ -272,7 +272,7 @@ export function EditEnrollmentDialog({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {COMPLETION_STATUSES.filter((s) => s.value !== "IN_PROGRESS").map((s) => (
+                    {COMPLETION_STATUSES.map((s) => (
                       <SelectItem key={s.value} value={s.value}>
                         {s.label}
                       </SelectItem>

@@ -191,6 +191,26 @@ function DataTableInner<TData, TValue>({
  */
 export const DataTable = memo(DataTableInner) as typeof DataTableInner;
 
+/**
+ * "S.No" column: the row's position in the displayed (sorted, paged) list,
+ * not the source array, so it still reads 1, 2, 3… after sorting by a column.
+ */
+export function serialNumberColumn<TData>(): ColumnDef<TData> {
+  return {
+    id: "sno",
+    header: "S.No",
+    enableSorting: false,
+    cell: ({ row, table }) => {
+      const { pageIndex, pageSize } = table.getState().pagination;
+      return (
+        <span className="text-muted-foreground">
+          {pageIndex * pageSize + table.getRowModel().rows.indexOf(row) + 1}
+        </span>
+      );
+    },
+  };
+}
+
 // Helper to create a sortable header
 export function SortableHeader({
   column,

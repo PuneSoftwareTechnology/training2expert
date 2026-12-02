@@ -667,8 +667,8 @@ function EvaluationCard({
 }
 
 // ---------------------------------------------------------------------------
-// Star Rating — 5 stars, 2 points each, out of 10. Used for both the
-// technical score and communication skill.
+// Star Rating — 10 stars, 1 point each, so any score from 1 to 10 can be
+// given. Used for both the technical score and communication skill.
 // ---------------------------------------------------------------------------
 
 const STAR_TONES = {
@@ -716,7 +716,7 @@ function StarRating({
 }) {
   const [hoveredStar, setHoveredStar] = useState<number | null>(null);
   const t = STAR_TONES[tone];
-  const filled = hoveredStar !== null ? hoveredStar + 1 : value / 2;
+  const filled = hoveredStar !== null ? hoveredStar + 1 : value;
 
   return (
     <div>
@@ -733,15 +733,16 @@ function StarRating({
       </div>
       <div className="flex items-end gap-1.5">
         <span className={`text-2xl font-bold tabular-nums leading-none ${t.value}`}>
-          {hoveredStar !== null ? (hoveredStar + 1) * 2 : value}
+          {hoveredStar !== null ? hoveredStar + 1 : value}
         </span>
         <span className={`text-sm font-medium leading-none pb-0.5 ${t.max}`}>/ 10</span>
       </div>
-      <div className={`mt-2 flex items-center gap-1.5 rounded-lg px-2 py-1.5 ${canEdit ? t.box : ""}`}>
+      <div className={`mt-2 flex flex-wrap items-center gap-1 rounded-lg px-2 py-1.5 ${canEdit ? t.box : ""}`}>
         {pending && <Loader2 className={`h-3 w-3 animate-spin mr-1 ${t.spinner}`} />}
-        {Array.from({ length: 5 }).map((_, i) => (
+        {Array.from({ length: 10 }).map((_, i) => (
           <Star
             key={i}
+            aria-label={canEdit ? `Rate ${i + 1} out of 10` : undefined}
             className={`h-5 w-5 transition-all ${
               i < Math.floor(filled)
                 ? `${t.filled} drop-shadow-sm`
@@ -754,7 +755,7 @@ function StarRating({
             onMouseEnter={() => canEdit && setHoveredStar(i)}
             onMouseLeave={() => canEdit && setHoveredStar(null)}
             onClick={() => {
-              if (canEdit && !pending) onRate((i + 1) * 2);
+              if (canEdit && !pending) onRate(i + 1);
             }}
           />
         ))}

@@ -33,7 +33,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { TablePagination } from "@/components/ui/table-pagination";
 import { usePagination } from "@/hooks/usePagination";
 import { Badge } from "@/components/ui/badge";
-import { DataTable, SortableHeader } from "@/components/ui/data-table";
+import { DataTable, SortableHeader, serialNumberColumn } from "@/components/ui/data-table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   AlertDialog,
@@ -78,6 +78,7 @@ const buildContactedColumns = (
   onRevert: (row: PlacementRow) => void,
   isReverting: boolean,
 ): ColumnDef<PlacementRow>[] => [
+  serialNumberColumn<PlacementRow>(),
   {
     accessorKey: "name",
     header: ({ column }) => <SortableHeader column={column} title="Name" />,
@@ -112,7 +113,7 @@ const buildContactedColumns = (
     cell: ({ getValue }) => {
       const v = getValue<string>();
       return (
-        <span className="text-muted-foreground">{v ? formatDate(v) : "-"}</span>
+        <span className="whitespace-nowrap text-muted-foreground">{v ? formatDate(v) : "-"}</span>
       );
     },
   },
@@ -396,6 +397,7 @@ export default function PlacementReportsPage() {
   const downloadCsv = () => {
     if (filteredContacted.length === 0) return;
     const headers = [
+      "S.No",
       "Name",
       "Phone",
       "Course",
@@ -406,7 +408,8 @@ export default function PlacementReportsPage() {
       "Contacted Date",
       "HR Portal",
     ];
-    const rows = filteredContacted.map((r) => [
+    const rows = filteredContacted.map((r, i) => [
+      i + 1,
       r.name,
       r.phone ?? "",
       r.course,
@@ -658,7 +661,7 @@ export default function PlacementReportsPage() {
               {/* NOT CONTACTED TAB */}
               <TabsContent value="not-contacted" className="mt-4">
                 {isLoading ? (
-                  <TableSkeleton rows={6} columns={7} />
+                  <TableSkeleton rows={6} columns={8} />
                 ) : notContacted.length === 0 ? (
                   <Card className="border-dashed">
                     <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
@@ -683,31 +686,34 @@ export default function PlacementReportsPage() {
                             <table className="w-full text-sm">
                               <thead>
                                 <tr className="border-b bg-orange-50/60">
-                                  <th className="px-4 py-3 text-left font-medium text-orange-900/70">
+                                  <th className="w-12 px-4 py-3 text-left text-xs font-medium whitespace-nowrap text-orange-900/70">
+                                    S.No
+                                  </th>
+                                  <th className="px-4 py-3 text-left text-xs font-medium whitespace-nowrap text-orange-900/70">
                                     Name
                                   </th>
-                                  <th className="px-4 py-3 text-left font-medium text-orange-900/70">
+                                  <th className="px-4 py-3 text-left text-xs font-medium whitespace-nowrap text-orange-900/70">
                                     Phone
                                   </th>
-                                  <th className="px-4 py-3 text-left font-medium text-orange-900/70">
+                                  <th className="px-4 py-3 text-left text-xs font-medium whitespace-nowrap text-orange-900/70">
                                     Course
                                   </th>
-                                  <th className="px-4 py-3 text-left font-medium text-orange-900/70">
+                                  <th className="px-4 py-3 text-left text-xs font-medium whitespace-nowrap text-orange-900/70">
                                     Course Status
                                   </th>
-                                  <th className="px-4 py-3 text-left font-medium text-orange-900/70">
+                                  <th className="px-4 py-3 text-left text-xs font-medium whitespace-nowrap text-orange-900/70">
                                     Course End Date
                                   </th>
-                                  <th className="px-4 py-3 text-left font-medium text-orange-900/70">
+                                  <th className="px-4 py-3 text-left text-xs font-medium whitespace-nowrap text-orange-900/70">
                                     HR Portal
                                   </th>
-                                  <th className="px-4 py-3 text-right font-medium text-orange-900/70">
+                                  <th className="px-4 py-3 text-right text-xs font-medium whitespace-nowrap text-orange-900/70">
                                     Actions
                                   </th>
                                 </tr>
                               </thead>
                               <tbody>
-                                {notContactedPage.pageItems.map((row) => {
+                                {notContactedPage.pageItems.map((row, index) => {
                                   const isExpanded = expandedRows.has(row.id);
                                   const edit = getEdit(row);
                                   return (
@@ -715,6 +721,9 @@ export default function PlacementReportsPage() {
                                       <tr
                                         className="border-b last:border-0 hover:bg-muted/30 transition-colors"
                                       >
+                                        <td className="px-4 py-3 text-muted-foreground">
+                                          {notContactedPage.pageStart + index + 1}
+                                        </td>
                                         <td className="px-4 py-3 font-medium">
                                           {row.name}
                                         </td>
@@ -739,7 +748,7 @@ export default function PlacementReportsPage() {
                                         <td className="px-4 py-3">
                                           <CourseStatusBadge status={row.completionStatus} />
                                         </td>
-                                        <td className="px-4 py-3 text-muted-foreground">
+                                        <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
                                           {row.courseEndDate ? (
                                             <span className="flex items-center gap-1.5">
                                               <CalendarDays className="h-3.5 w-3.5 text-slate-400" />
@@ -794,7 +803,7 @@ export default function PlacementReportsPage() {
                                           key={`${row.id}-edit`}
                                           className="border-b last:border-0 bg-orange-50/30"
                                         >
-                                          <td colSpan={7} className="px-4 py-3">
+                                          <td colSpan={8} className="px-4 py-3">
                                             <div className="flex flex-wrap items-end gap-3 rounded-lg border border-dashed border-orange-200 bg-orange-50/50 p-3">
                                               <div className="space-y-1">
                                                 <Label className="text-xs text-orange-800">
@@ -1004,7 +1013,7 @@ export default function PlacementReportsPage() {
               {/* CONTACTED TAB */}
               <TabsContent value="contacted" className="mt-4 space-y-3">
                 {isLoading ? (
-                  <TableSkeleton rows={6} columns={9} />
+                  <TableSkeleton rows={6} columns={10} />
                 ) : filteredContacted.length === 0 ? (
                   <Card className="border-dashed">
                     <CardContent className="flex flex-col items-center gap-3 py-16 text-center">

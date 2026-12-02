@@ -220,17 +220,17 @@ export default function EvaluationSection({ evaluations, projectSubmissions }: E
               {evaluations && evaluations.length > 0 ? avgCommunication.toFixed(0) : '-'}
               <span className="text-base font-medium text-muted-foreground sm:text-lg">/10</span>
             </motion.p>
-            <div className="mt-3 flex gap-1 sm:mt-4">
-              {[1, 2, 3, 4, 5].map((star) => (
+            <div className="mt-3 flex flex-wrap gap-0.5 sm:mt-4">
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((star) => (
                 <motion.div
                   key={star}
                   initial={{ opacity: 0, scale: 0 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: star * 0.1, type: 'spring', stiffness: 300 }}
+                  transition={{ delay: star * 0.05, type: 'spring', stiffness: 300 }}
                 >
                   <Star
-                    className={`h-5 w-5 sm:h-6 sm:w-6 ${
-                      star <= Math.round(avgCommunication / 2)
+                    className={`h-4 w-4 sm:h-5 sm:w-5 ${
+                      star <= Math.round(avgCommunication)
                         ? 'fill-amber-400 text-amber-400'
                         : 'text-slate-200 dark:text-slate-700'
                     }`}

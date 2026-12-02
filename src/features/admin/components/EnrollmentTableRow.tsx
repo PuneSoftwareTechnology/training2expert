@@ -30,7 +30,7 @@ import {
 import { formatCurrency, formatDate } from "@/utils/format";
 import {
   ENROLLMENT_STATUSES,
-  COMPLETION_STATUSES,
+  completionStatusLabel,
   PAYMENT_MODES,
 } from "@/constants/courses";
 import ReceiptDialog from "./ReceiptDialog";
@@ -421,9 +421,7 @@ export const EnrollmentTableRow = memo(function EnrollmentTableRow({
       </TableCell>
       <TableCell className={cn("border-r border-border", bg.course)}>
         <Badge variant={completionStatusVariant(enrollment.completion_status)}>
-          {COMPLETION_STATUSES.find(
-            (s) => s.value === enrollment.completion_status,
-          )?.label ?? enrollment.completion_status}
+          {completionStatusLabel(enrollment.completion_status)}
         </Badge>
       </TableCell>
 

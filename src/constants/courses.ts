@@ -7,12 +7,18 @@ export const EMPLOYMENT_STATUSES = [
   { value: "FRESHER", label: "Fresher" },
 ] as const;
 
+// ACTIVE is stored in the DB but shown as "In Progress" everywhere
 export const COMPLETION_STATUSES = [
-  { value: "IN_PROGRESS", label: "In Progress" },
-  { value: "ACTIVE", label: "Active" },
+  { value: "ACTIVE", label: "In Progress" },
   { value: "DROPOUT", label: "Dropout" },
   { value: "COMPLETED", label: "Completed" },
 ] as const;
+
+/** Display label for a completion status ("ACTIVE" -> "In Progress"). */
+export function completionStatusLabel(status: string | null | undefined) {
+  if (!status) return "";
+  return COMPLETION_STATUSES.find((s) => s.value === status)?.label ?? status;
+}
 
 export const LEAD_STATUSES = [
   // Every enquiry starts as New; staff move it on after speaking to the lead.
