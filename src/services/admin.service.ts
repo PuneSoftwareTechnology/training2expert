@@ -20,6 +20,9 @@ import type {
   RecruiterShortlist,
   RecruiterAccount,
   TestAttemptResult,
+  RecruiterHiddenReason,
+  HrPortalFilter,
+  CourseStatusFilter,
 } from "@/types/admin.types";
 import type { QrCode, Course, Assignee } from "@/types/super-admin.types";
 import type { StudentProfileFull, Evaluation, CvTemplate } from "@/types/student.types";
@@ -57,8 +60,8 @@ interface CandidateFilters {
   maxExperience?: number;
   minTechnicalRating?: number;
   minCommunicationRating?: number;
-  page?: number;
-  limit?: number;
+  courseStatus?: CourseStatusFilter;
+  hrPortal?: HrPortalFilter;
 }
 
 export const adminService = {
@@ -214,6 +217,18 @@ export const adminService = {
     return extractData<Evaluation>(response);
   },
 
+  /** Rates a course; the backend creates its evaluation if there's none yet. */
+  updateEnrollmentEvaluation: async (
+    enrollmentId: string,
+    data: Pick<
+      Partial<Evaluation>,
+      "technicalScore" | "communicationScore" | "scopeForImprovement" | "trainerRemark"
+    >,
+  ) => {
+    const response = await api.put(`/admin/enrollments/${enrollmentId}/evaluation`, data);
+    return extractData<Evaluation>(response);
+  },
+
   // Payments
   updateInstallment: async (
     enrollmentId: string,
@@ -313,6 +328,18 @@ export const adminService = {
     return extractData<{ message: string }>(response);
   },
 
+  /** reason = null puts the students back on the recruiter portal. */
+  setRecruiterVisibility: async (
+    studentIds: string[],
+    reason: RecruiterHiddenReason | null,
+  ) => {
+    const response = await api.post(
+      "/admin/reports/candidates/recruiter-visibility",
+      { studentIds, reason },
+    );
+    return extractData<{ updated: number }>(response);
+  },
+
   updateCandidateRemark: async (enrollmentId: string, studentId: string, remark: string) => {
     const response = await api.put(`/admin/reports/candidates/${enrollmentId}/remark`, {
       studentId,
@@ -368,7 +395,14 @@ export const adminService = {
   },
 
   getPlacementReport: async (
-    filters: { fromDate?: string; toDate?: string; course?: string; status?: string } = {},
+    filters: {
+      fromDate?: string;
+      toDate?: string;
+      course?: string;
+      status?: string;
+      courseStatus?: CourseStatusFilter;
+      hrPortal?: HrPortalFilter;
+    } = {},
   ) => {
     const response = await api.get("/admin/reports/placement", {
       params: filters,

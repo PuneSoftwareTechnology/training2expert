@@ -54,12 +54,16 @@ export interface TestScore {
 }
 
 export interface Evaluation {
-  id: string;
+  /** null for a course the admin hasn't rated yet (admin view only) */
+  id: string | null;
+  enrollmentId: string;
   studentId: string;
   courseId: string;
   courseName: string;
   technicalMarksScored: number;
   technicalTotalMarks: number;
+  /** Admin-entered technical score out of 10 (0 = not rated yet). */
+  technicalScore?: number;
   communicationScore: number;
   moduleScores?: ModuleScore[];
   testScores?: TestScore[];
@@ -151,12 +155,15 @@ export interface RecruiterCandidate {
   id: string;
   name: string;
   course: string;
+  completionStatus: string;
   city?: string;
   area?: string;
   itExperienceYears: number;
   itExperienceMonths: number;
   technicalMarksScored: number;
   technicalTotalMarks: number;
+  /** Admin-entered technical score out of 10 (0 = not rated yet). */
+  technicalScore: number;
   communicationScore: number;
   cvUrl?: string;
   projectUrl?: string;

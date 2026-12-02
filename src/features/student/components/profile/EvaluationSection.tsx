@@ -202,13 +202,13 @@ export default function EvaluationSection({ evaluations, projectSubmissions }: E
           </div>
         </div>
 
-        {/* Communication Score */}
+        {/* Communication Skill */}
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center gap-2.5 border-b border-slate-100 px-5 py-3.5 dark:border-slate-800">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-100 dark:bg-amber-900/30">
               <MessageCircle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
             </div>
-            <h3 className="text-sm font-semibold">Communication Score</h3>
+            <h3 className="text-sm font-semibold">Communication Skill</h3>
           </div>
           <div className="flex flex-col items-center justify-center p-4 text-center sm:p-6">
             <motion.p

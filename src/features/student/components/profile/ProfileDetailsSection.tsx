@@ -73,6 +73,33 @@ interface ProfileDetailsSectionProps {
   profile: StudentProfile;
 }
 
+const BASIC_FIELDS = ["name", "phone", "city", "area"] as const;
+const WORK_FIELDS = [
+  "employmentStatus",
+  "lastWorkedYear",
+  "itExperienceYears",
+  "itExperienceMonths",
+  "nonItExperienceYears",
+  "nonItExperienceMonths",
+] as const;
+
+// Shown in the "Please fix before saving: …" toast
+const FIELD_LABELS: Record<
+  (typeof BASIC_FIELDS)[number] | (typeof WORK_FIELDS)[number],
+  string
+> = {
+  name: "Name",
+  phone: "Phone",
+  city: "City",
+  area: "Area",
+  employmentStatus: "Employment Status",
+  lastWorkedYear: "Last Worked year",
+  itExperienceYears: "IT Experience (years)",
+  itExperienceMonths: "IT Experience (months)",
+  nonItExperienceYears: "Non-IT Experience (years)",
+  nonItExperienceMonths: "Non-IT Experience (months)",
+};
+
 /* ─── Small reusable pieces ──────────────────────────────────── */
 
 function InfoItem({
@@ -199,7 +226,18 @@ export default function ProfileDetailsSection({
       workForm.trigger(),
     ]);
     if (!basicValid || !workValid) {
-      toast.error("Please fix the highlighted errors before saving");
+      // Name the fields: the work section may be scrolled out of view, so a
+      // bare "fix the highlighted errors" left students with nothing to fix.
+      // getFieldState reads live errors; formState is the last render's snapshot.
+      const invalid = [
+        ...BASIC_FIELDS.filter((f) => basicForm.getFieldState(f).invalid),
+        ...WORK_FIELDS.filter((f) => workForm.getFieldState(f).invalid),
+      ].map((f) => FIELD_LABELS[f]);
+      toast.error(
+        invalid.length
+          ? `Please fix before saving: ${invalid.join(", ")}`
+          : "Please fix the highlighted errors before saving",
+      );
       return;
     }
 
@@ -1007,7 +1045,10 @@ export default function ProfileDetailsSection({
                       }
                     }}
                   >
-                    <SelectTrigger className="h-9 rounded-lg">
+                    <SelectTrigger
+                      className="h-9 rounded-lg"
+                      aria-invalid={!!workForm.formState.errors.employmentStatus}
+                    >
                       <SelectValue placeholder="Select" />
                     </SelectTrigger>
                     <SelectContent>
@@ -1018,6 +1059,11 @@ export default function ProfileDetailsSection({
                       ))}
                     </SelectContent>
                   </Select>
+                  {workForm.formState.errors.employmentStatus && (
+                    <p className="text-xs text-destructive">
+                      {workForm.formState.errors.employmentStatus.message}
+                    </p>
+                  )}
                 </div>
                 {workForm.watch("employmentStatus") === "NON_WORKING" && (
                 <div className="space-y-1.5">

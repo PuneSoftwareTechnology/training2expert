@@ -108,7 +108,7 @@ export default function EvaluationsPage() {
                       <MessageSquare className="h-4 w-4 text-primary" />
                     </div>
                     <div>
-                      <p className="text-sm text-muted-foreground">Communication Score</p>
+                      <p className="text-sm text-muted-foreground">Communication Skill</p>
                       <p className="text-lg font-semibold">{evaluation.communicationScore}/10</p>
                     </div>
                   </div>

@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Download, Star, MapPin, Briefcase, Users, CheckSquare,
-  ChevronLeft, ChevronRight, Mail, User, ExternalLink, Trash2, ListChecks,
+  Mail, User, ExternalLink, Trash2, ListChecks, Search,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { ColumnDef } from '@tanstack/react-table';
@@ -32,6 +32,11 @@ import { RECRUITER_DOWNLOAD_LIMIT } from '@/constants/courses';
 import { formatExperience } from '@/utils/format';
 import { ProfileDialog } from './ProfileDialog';
 import type { RecruiterCandidate } from '@/types/student.types';
+import { TablePagination } from '@/components/ui/table-pagination';
+import { CourseStatusBadge } from '@/components/ui/course-status-badge';
+import { usePagination } from '@/hooks/usePagination';
+import { COURSE_STATUS_FILTERS } from '@/constants/course-status';
+import { getTechnicalScore, scorePillClass } from '@/utils/technical-score';
 
 const EXP_YEAR_OPTIONS = [0, 1, 2, 3, 4, 5, 6, 8, 10, 15, 20] as const;
 const TECH_SCORE_OPTIONS = [30, 40, 50, 60, 70, 80, 90] as const;
@@ -39,6 +44,7 @@ const COMM_SCORE_OPTIONS = [3, 4, 5, 6, 7, 8, 9] as const;
 
 const INITIAL_FILTERS = {
   course: '',
+  courseStatus: '',
   city: '',
   area: '',
   minExperience: '',
@@ -56,7 +62,7 @@ export function CandidateExplorer({ mode }: Props) {
   const queryClient = useQueryClient();
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [currentPage, setCurrentPage] = useState(1);
+  const [searchQuery, setSearchQuery] = useState('');
   const [profileStudentId, setProfileStudentId] = useState<string | null>(null);
   const [showBulkRemove, setShowBulkRemove] = useState(false);
   const [pendingShortlistId, setPendingShortlistId] = useState<string | null>(null);
@@ -64,18 +70,18 @@ export function CandidateExplorer({ mode }: Props) {
 
   const setFilter = (key: keyof typeof INITIAL_FILTERS, value: string) => {
     setFilters((f) => ({ ...f, [key]: value }));
-    setCurrentPage(1);
   };
 
   const queryKey = isShortlistMode
-    ? ['recruiter', 'shortlisted-candidates', filters, currentPage]
-    : ['recruiter', 'candidates', filters, currentPage];
+    ? ['recruiter', 'shortlisted-candidates', filters]
+    : ['recruiter', 'candidates', filters];
 
   const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
     queryKey,
     queryFn: () =>
       recruiterService.getCandidates({
         course: filters.course || undefined,
+        courseStatus: (filters.courseStatus || undefined) as 'IN_PROGRESS' | 'COMPLETED' | undefined,
         city: filters.city || undefined,
         area: filters.area || undefined,
         minExperience: filters.minExperience ? Number(filters.minExperience) : undefined,
@@ -83,7 +89,6 @@ export function CandidateExplorer({ mode }: Props) {
         minTechnicalScore: filters.minTechnicalScore ? Number(filters.minTechnicalScore) : undefined,
         minCommunicationScore: filters.minCommunicationScore ? Number(filters.minCommunicationScore) : undefined,
         shortlistedOnly: isShortlistMode,
-        page: currentPage,
       }),
   });
 
@@ -173,7 +178,18 @@ export function CandidateExplorer({ mode }: Props) {
   const courses = data?.courses ?? [];
   const cities = data?.cities ?? [];
   const areas = data?.areas ?? [];
-  const candidates = data?.items ?? [];
+  const allCandidates = data?.items;
+  // The backend returns every match; search narrows it in the browser
+  const candidates = useMemo(() => {
+    const list = allCandidates ?? [];
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter((c) =>
+      [c.name, c.course, c.city, c.area].some((v) => v?.toLowerCase().includes(q)),
+    );
+  }, [allCandidates, searchQuery]);
+  // Mobile cards show one page at a time; the desktop table paginates itself
+  const mobilePage = usePagination(candidates, JSON.stringify({ filters, searchQuery }));
 
   // In candidates mode, only non-shortlisted rows are selectable.
   // In shortlist mode, every row is selectable (all are shortlisted by definition).
@@ -224,9 +240,6 @@ export function CandidateExplorer({ mode }: Props) {
     }
   };
 
-  const pageSize = 20;
-  const snoOffset = (currentPage - 1) * pageSize;
-
   const renderRowAction = (c: RecruiterCandidate) => {
     if (isShortlistMode) {
       const isPending = pendingRemoveId === c.id && removeMutation.isPending;
@@ -276,7 +289,7 @@ export function CandidateExplorer({ mode }: Props) {
   const columns: ColumnDef<RecruiterCandidate>[] = [
     {
       id: 'sno', header: 'S.No', enableSorting: false,
-      cell: ({ row }) => <span className="text-muted-foreground">{snoOffset + row.index + 1}</span>,
+      cell: ({ row }) => <span className="text-muted-foreground">{row.index + 1}</span>,
     },
     {
       id: 'select', enableSorting: false,
@@ -301,6 +314,10 @@ export function CandidateExplorer({ mode }: Props) {
       cell: ({ getValue }) => <span className="font-medium">{getValue<string>()}</span>,
     },
     { accessorKey: 'course', header: 'Course' },
+    {
+      id: 'courseStatus', header: 'Course Status', enableSorting: false,
+      cell: ({ row }) => <CourseStatusBadge status={row.original.completionStatus} />,
+    },
     { accessorKey: 'city', header: 'City', cell: ({ getValue }) => getValue<string>() ?? '-' },
     { accessorKey: 'area', header: 'Area', cell: ({ getValue }) => getValue<string>() ?? '-' },
     {
@@ -311,33 +328,21 @@ export function CandidateExplorer({ mode }: Props) {
     {
       id: 'technicalScore', header: 'Technical Score', enableSorting: false,
       cell: ({ row }) => {
-        const c = row.original;
-        const pct = c.technicalTotalMarks > 0 ? Math.round((c.technicalMarksScored / c.technicalTotalMarks) * 100) : 0;
-        const color = pct >= 70
-          ? 'border-green-200 bg-green-50 text-green-700'
-          : pct >= 40
-            ? 'border-yellow-200 bg-yellow-50 text-yellow-700'
-            : 'border-red-200 bg-red-50 text-red-700';
+        const tech = getTechnicalScore(row.original);
         return (
-          <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${color}`}>
-            {c.technicalMarksScored}/{c.technicalTotalMarks}
-            {c.technicalTotalMarks > 0 && ` (${pct}%)`}
+          <span className={`inline-flex items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium ${scorePillClass(tech.pct)}`}>
+            {tech.text}
           </span>
         );
       },
     },
     {
-      id: 'communicationScore', header: 'Communication Score', enableSorting: false,
+      id: 'communicationScore', header: 'Communication Skill', enableSorting: false,
       cell: ({ row }) => {
         const score = Number(row.original.communicationScore);
-        const color = score >= 7
-          ? 'border-green-200 bg-green-50 text-green-700'
-          : score >= 4
-            ? 'border-yellow-200 bg-yellow-50 text-yellow-700'
-            : 'border-red-200 bg-red-50 text-red-700';
         return (
-          <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${color}`}>
-            {row.original.communicationScore}/10
+          <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${scorePillClass(score * 10)}`}>
+            {score}/10
           </span>
         );
       },
@@ -422,6 +427,16 @@ export function CandidateExplorer({ mode }: Props) {
                   </Select>
                 </div>
                 <div className="space-y-0.5">
+                  <Label className="text-[11px] text-muted-foreground">Course Status</Label>
+                  <Select value={filters.courseStatus || 'ALL'} onValueChange={(v) => setFilter('courseStatus', v === 'ALL' ? '' : v)}>
+                    <SelectTrigger className="h-8 w-full text-xs sm:w-32"><SelectValue placeholder="All" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ALL">All</SelectItem>
+                      {COURSE_STATUS_FILTERS.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-0.5">
                   <Label className="text-[11px] text-muted-foreground">City</Label>
                   <Select value={filters.city || 'ALL'} onValueChange={(v) => setFilter('city', v === 'ALL' ? '' : v)}>
                     <SelectTrigger className="h-8 w-full text-xs sm:w-32"><SelectValue placeholder="All" /></SelectTrigger>
@@ -472,7 +487,7 @@ export function CandidateExplorer({ mode }: Props) {
                   </Select>
                 </div>
                 <div className="space-y-0.5">
-                  <Label className="text-[11px] text-muted-foreground">Min Comm Score</Label>
+                  <Label className="text-[11px] text-muted-foreground">Min Communication</Label>
                   <Select value={filters.minCommunicationScore || 'ALL'} onValueChange={(v) => setFilter('minCommunicationScore', v === 'ALL' ? '' : v)}>
                     <SelectTrigger className="h-8 w-full text-xs sm:w-28"><SelectValue placeholder="All" /></SelectTrigger>
                     <SelectContent>
@@ -480,6 +495,18 @@ export function CandidateExplorer({ mode }: Props) {
                       {COMM_SCORE_OPTIONS.map((s) => <SelectItem key={s} value={String(s)}>{s}+/10</SelectItem>)}
                     </SelectContent>
                   </Select>
+                </div>
+                <div className="col-span-2 space-y-0.5">
+                  <Label className="text-[11px] text-muted-foreground">Search</Label>
+                  <div className="relative">
+                    <Search className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Name, course, city, area..."
+                      className="h-8 w-full pl-7 text-xs sm:w-48"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -492,10 +519,10 @@ export function CandidateExplorer({ mode }: Props) {
                       : 'h-8 border-indigo-200 bg-indigo-50 px-3 text-sm font-semibold text-indigo-700'
                   }
                 >
-                  {data?.total ?? 0} {(data?.total ?? 0) === 1 ? 'candidate' : 'candidates'}
+                  {candidates.length} {candidates.length === 1 ? 'candidate' : 'candidates'}
                 </Badge>
                 <FilterActions
-                  onReset={() => setFilters(INITIAL_FILTERS)}
+                  onReset={() => { setFilters(INITIAL_FILTERS); setSearchQuery(''); }}
                   onRefresh={() => refetch()}
                   isFetching={isFetching}
                 />
@@ -583,8 +610,8 @@ export function CandidateExplorer({ mode }: Props) {
                   <span className="text-xs text-muted-foreground">Select all</span>
                 </div>
               )}
-              {candidates.map((c, index) => (
-                <Card key={c.id} className={selectedIds.has(c.id) ? 'border-primary/50 bg-primary/5' : ''}>
+              {mobilePage.pageItems.map((c, index) => (
+                <Card key={`${c.id}-${c.course}`} className={selectedIds.has(c.id) ? 'border-primary/50 bg-primary/5' : ''}>
                   <CardContent className="p-3">
                     <div className="flex items-start gap-2">
                       {(isShortlistMode || !c.isShortlisted) && (
@@ -598,7 +625,7 @@ export function CandidateExplorer({ mode }: Props) {
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
                           <p className="truncate text-sm font-semibold">
-                            <span className="text-muted-foreground mr-1">{snoOffset + index + 1}.</span>
+                            <span className="text-muted-foreground mr-1">{mobilePage.pageStart + index + 1}.</span>
                             {c.name}
                           </p>
                           <div className="flex items-center gap-1">
@@ -629,23 +656,12 @@ export function CandidateExplorer({ mode }: Props) {
                           <span>Exp: {formatExperience(c.itExperienceYears, c.itExperienceMonths)}</span>
                         </div>
                         <div className="mt-1 flex flex-wrap gap-1.5 text-xs">
-                          <span className={`inline-flex items-center rounded-full border px-2 py-0.5 font-medium ${
-                            c.technicalTotalMarks > 0 && Math.round((c.technicalMarksScored / c.technicalTotalMarks) * 100) >= 70
-                              ? 'border-green-200 bg-green-50 text-green-700'
-                              : c.technicalTotalMarks > 0 && Math.round((c.technicalMarksScored / c.technicalTotalMarks) * 100) >= 40
-                                ? 'border-yellow-200 bg-yellow-50 text-yellow-700'
-                                : 'border-red-200 bg-red-50 text-red-700'
-                          }`}>
-                            Tech: {c.technicalMarksScored}/{c.technicalTotalMarks}
+                          <CourseStatusBadge status={c.completionStatus} />
+                          <span className={`inline-flex items-center rounded-full border px-2 py-0.5 font-medium ${scorePillClass(getTechnicalScore(c).pct)}`}>
+                            Technical: {getTechnicalScore(c).text}
                           </span>
-                          <span className={`inline-flex items-center rounded-full border px-2 py-0.5 font-medium ${
-                            Number(c.communicationScore) >= 7
-                              ? 'border-green-200 bg-green-50 text-green-700'
-                              : Number(c.communicationScore) >= 4
-                                ? 'border-yellow-200 bg-yellow-50 text-yellow-700'
-                                : 'border-red-200 bg-red-50 text-red-700'
-                          }`}>
-                            Comm: {c.communicationScore}/10
+                          <span className={`inline-flex items-center rounded-full border px-2 py-0.5 font-medium ${scorePillClass(Number(c.communicationScore) * 10)}`}>
+                            Communication: {Number(c.communicationScore)}/10
                           </span>
                         </div>
                         <div className="mt-2 flex flex-wrap gap-2">
@@ -715,38 +731,9 @@ export function CandidateExplorer({ mode }: Props) {
               ))}
             </div>
 
-            {/* Pagination */}
-            {(data?.totalPages ?? 1) > 1 && (
-              <div className="flex items-center justify-center gap-2 pt-4">
-                <Button
-                  variant="outline" size="icon" className="h-8 w-8"
-                  disabled={currentPage === 1}
-                  onClick={() => setCurrentPage((p) => p - 1)}
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </Button>
-                {Array.from({ length: Math.min(data?.totalPages ?? 1, 5) }, (_, i) => {
-                  const page = i + 1;
-                  return (
-                    <Button
-                      key={page}
-                      variant={currentPage === page ? "default" : "outline"}
-                      size="icon" className="h-8 w-8"
-                      onClick={() => setCurrentPage(page)}
-                    >
-                      {page}
-                    </Button>
-                  );
-                })}
-                <Button
-                  variant="outline" size="icon" className="h-8 w-8"
-                  disabled={currentPage === (data?.totalPages ?? 1)}
-                  onClick={() => setCurrentPage((p) => p + 1)}
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-              </div>
-            )}
+            <div className="md:hidden">
+              <TablePagination {...mobilePage} />
+            </div>
           </>
         )}
 

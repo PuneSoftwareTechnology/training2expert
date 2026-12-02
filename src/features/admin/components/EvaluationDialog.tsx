@@ -86,11 +86,22 @@ export function EvaluationDialog({
   );
   const avgTechnicalPct =
     totalPossible > 0 ? Math.round((totalScored / totalPossible) * 100) : 0;
-  const avgCommunication =
-    evaluations.length > 0
+  // Admin-entered technical scores (out of 10) win over test marks
+  const ratedTechnical = evaluations.filter((e) => Number(e.technicalScore ?? 0) > 0);
+  const avgTechnicalRating =
+    ratedTechnical.length > 0
       ? +(
-          evaluations.reduce((sum, e) => sum + e.communicationScore, 0) /
-          evaluations.length
+          ratedTechnical.reduce((sum, e) => sum + Number(e.technicalScore), 0) /
+          ratedTechnical.length
+        ).toFixed(1)
+      : null;
+  // Unrated courses are listed with 0 so they can be rated; leave them out
+  const ratedCommunication = evaluations.filter((e) => Number(e.communicationScore) > 0);
+  const avgCommunication =
+    ratedCommunication.length > 0
+      ? +(
+          ratedCommunication.reduce((sum, e) => sum + Number(e.communicationScore), 0) /
+          ratedCommunication.length
         ).toFixed(1)
       : 0;
 
@@ -111,9 +122,9 @@ export function EvaluationDialog({
         <DialogHeader className="sr-only">
           <DialogTitle>Evaluation Details</DialogTitle>
           <DialogDescription>
-            View technical scores, communication ratings, project submissions,
-            and trainer remarks for this student. Communication rating is
-            editable by admins.
+            View technical scores, communication skill, project submissions,
+            and trainer remarks for this student. Technical score and
+            communication skill are editable by admins.
           </DialogDescription>
         </DialogHeader>
 
@@ -155,8 +166,8 @@ export function EvaluationDialog({
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {evaluations.length > 0
-                    ? `${evaluations.length} course evaluation${evaluations.length > 1 ? "s" : ""}`
-                    : "No evaluations yet"}
+                    ? `${evaluations.length} course${evaluations.length > 1 ? "s" : ""}`
+                    : "No courses yet"}
                 </p>
               </div>
               <Badge variant="secondary" className="ml-auto mr-8 text-[10px]">
@@ -171,14 +182,21 @@ export function EvaluationDialog({
                   <p className="text-[10px] font-bold uppercase tracking-wider text-blue-600">
                     Technical Score
                   </p>
-                  <p className="mt-1 text-2xl font-bold text-blue-700">
-                    {totalScored}/{totalPossible}{" "}
-                    <span className="text-xs text-blue-500">({avgTechnicalPct}%)</span>
-                  </p>
+                  {avgTechnicalRating !== null ? (
+                    <p className="mt-1 text-2xl font-bold text-blue-700">
+                      {avgTechnicalRating}
+                      <span className="text-sm font-normal text-blue-500">/10</span>
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-2xl font-bold text-blue-700">
+                      {totalScored}/{totalPossible}{" "}
+                      <span className="text-xs text-blue-500">({avgTechnicalPct}%)</span>
+                    </p>
+                  )}
                 </div>
                 <div className="rounded-xl border-2 border-amber-200 bg-amber-50/50 p-3 text-center">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-amber-600">
-                    Communication
+                    Communication Skill
                   </p>
                   <p className="mt-1 text-2xl font-bold text-amber-700">
                     {avgCommunication}
@@ -241,7 +259,7 @@ export function EvaluationDialog({
               <div className="space-y-4 px-6 pb-6">
                 {evaluations.map((evaluation) => (
                   <EvaluationCard
-                    key={evaluation.id}
+                    key={evaluation.enrollmentId}
                     evaluation={evaluation}
                     studentId={studentId}
                   />
@@ -251,7 +269,7 @@ export function EvaluationDialog({
               <div className="py-8 text-center">
                 <BookOpen className="mx-auto h-8 w-8 text-muted-foreground/30" />
                 <p className="mt-2 text-xs text-muted-foreground">
-                  No course evaluations yet
+                  No courses to evaluate yet
                 </p>
               </div>
             )}
@@ -285,8 +303,6 @@ function EvaluationCard({
   const canEdit =
     user?.role === ROLES.ADMIN || user?.role === ROLES.SUPER_ADMIN;
 
-  const [hoveredStar, setHoveredStar] = useState<number | null>(null);
-
   // Editable states for scope and remark
   const [editingScope, setEditingScope] = useState(false);
   const [editingRemark, setEditingRemark] = useState(false);
@@ -302,13 +318,16 @@ function EvaluationCard({
     setRemarkValue(evaluation.trainerRemark ?? "");
   }, [evaluation.scopeForImprovement, evaluation.trainerRemark]);
 
+  // Saves by course, creating the evaluation the first time a course is rated
   const updateMutation = useMutation({
     mutationFn: (data: Partial<Evaluation>) =>
-      adminService.updateEvaluation(evaluation.id, data),
+      adminService.updateEnrollmentEvaluation(evaluation.enrollmentId, data),
     onSuccess: (_data, variables) => {
       const msg =
         variables.communicationScore !== undefined
-          ? "Communication rating updated"
+          ? "Communication skill updated"
+          : variables.technicalScore !== undefined
+            ? "Technical score updated"
           : variables.scopeForImprovement !== undefined
             ? "Scope for improvement updated"
             : "Trainer remark updated";
@@ -316,17 +335,13 @@ function EvaluationCard({
       queryClient.invalidateQueries({
         queryKey: ["admin", "student-profile", studentId],
       });
+      // Candidate Report shows the scores too
+      queryClient.invalidateQueries({ queryKey: ["admin", "reports"] });
       setEditingScope(false);
       setEditingRemark(false);
     },
     onError: (err) => toast.error(getErrorMessage(err)),
   });
-
-  const handleStarClick = (starIndex: number) => {
-    if (!canEdit || updateMutation.isPending) return;
-    const newScore = (starIndex + 1) * 2;
-    updateMutation.mutate({ communicationScore: newScore });
-  };
 
   const handleSaveScope = () => {
     updateMutation.mutate({ scopeForImprovement: scopeValue });
@@ -347,7 +362,7 @@ function EvaluationCard({
       </div>
 
       {/* ─────────────────────────────────────────────────────────── */}
-      {/* SECTION 1 — Performance Scores                            */}
+      {/* SECTION 1 — Technical Score & Communication Skill         */}
       {/* ─────────────────────────────────────────────────────────── */}
       <div className="border-b-2 border-blue-100">
         {/* Section header */}
@@ -356,8 +371,23 @@ function EvaluationCard({
             <Star className="h-3 w-3 text-blue-600" />
           </div>
           <p className="text-[11px] font-bold uppercase tracking-wider text-blue-700">
-            Performance Scores
+            Technical Score
           </p>
+        </div>
+
+        {/* Technical score — rated directly by admins, like communication */}
+        <div className="px-4 py-3 border-b border-blue-100">
+          <StarRating
+            label="Technical Score"
+            value={Number(evaluation.technicalScore ?? 0)}
+            canEdit={canEdit}
+            pending={
+              updateMutation.isPending &&
+              updateMutation.variables?.technicalScore !== undefined
+            }
+            onRate={(score) => updateMutation.mutate({ technicalScore: score })}
+            tone="blue"
+          />
         </div>
 
         {/* Module-wise Technical Scores */}
@@ -365,7 +395,7 @@ function EvaluationCard({
           <div className="px-4 py-3 space-y-1 border-b border-blue-100">
             <div className="flex items-center justify-between mb-2">
               <p className="text-[10px] font-bold uppercase tracking-wider text-blue-500">
-                Module-wise Scores
+                Module-wise Test Scores
               </p>
               <span className="text-[10px] font-semibold text-blue-600 tabular-nums">
                 Total: {evaluation.technicalMarksScored}/{evaluation.technicalTotalMarks}
@@ -388,7 +418,7 @@ function EvaluationCard({
         ) : (
           <div className="px-4 py-3 border-b border-blue-100">
             <p className="text-[10px] font-bold uppercase tracking-wider text-blue-500 mb-2">
-              Technical Score
+              Test Marks
             </p>
             <div className="flex items-end gap-1.5">
               <span className="text-2xl font-bold text-blue-700 tabular-nums leading-none">
@@ -414,64 +444,27 @@ function EvaluationCard({
           </div>
         )}
 
-        {/* Communication Rating */}
+        {/* Communication skill */}
+        <div className="flex items-center gap-2 bg-gradient-to-r from-purple-50 to-fuchsia-50 px-4 py-2 border-y border-purple-100">
+          <div className="flex h-5 w-5 items-center justify-center rounded-md bg-purple-500/10">
+            <MessageSquare className="h-3 w-3 text-purple-600" />
+          </div>
+          <p className="text-[11px] font-bold uppercase tracking-wider text-purple-700">
+            Communication Skill
+          </p>
+        </div>
         <div className="px-4 py-3">
-          <div className="flex items-center gap-1.5 mb-2">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-purple-500">
-              Communication Rating
-            </p>
-            {canEdit && (
-              <span className="flex items-center gap-0.5 rounded-full bg-purple-100 px-1.5 py-0.5 text-[9px] font-semibold text-purple-600">
-                <Pencil className="h-2.5 w-2.5" />
-                Editable
-              </span>
-            )}
-          </div>
-          <div className="flex items-end gap-1.5">
-            <span className="text-2xl font-bold text-purple-600 tabular-nums leading-none">
-              {hoveredStar !== null
-                ? (hoveredStar + 1) * 2
-                : evaluation.communicationScore}
-            </span>
-            <span className="text-sm text-purple-400 font-medium leading-none pb-0.5">
-              / 10
-            </span>
-          </div>
-          <div
-            className={`mt-2 flex items-center gap-1.5 rounded-lg px-2 py-1.5 ${canEdit ? "bg-purple-50 border border-dashed border-purple-300" : ""}`}
-          >
-            {updateMutation.isPending && (
-              <Loader2 className="h-3 w-3 animate-spin text-purple-500 mr-1" />
-            )}
-            {Array.from({ length: 5 }).map((_, i) => {
-              const filled =
-                hoveredStar !== null
-                  ? hoveredStar + 1
-                  : evaluation.communicationScore / 2;
-              return (
-                <Star
-                  key={i}
-                  className={`h-5 w-5 transition-all ${
-                    i < Math.floor(filled)
-                      ? "fill-purple-400 text-purple-400 drop-shadow-sm"
-                      : i < filled
-                        ? "fill-purple-400/50 text-purple-400"
-                        : canEdit
-                          ? "text-purple-200 hover:text-purple-300"
-                          : "text-muted-foreground/20"
-                  } ${canEdit ? "cursor-pointer hover:scale-130 active:scale-95 transition-transform" : ""}`}
-                  onMouseEnter={() => canEdit && setHoveredStar(i)}
-                  onMouseLeave={() => canEdit && setHoveredStar(null)}
-                  onClick={() => handleStarClick(i)}
-                />
-              );
-            })}
-          </div>
-          {canEdit && (
-            <p className="mt-1 text-[10px] text-purple-500 italic">
-              ↑ Click stars to rate
-            </p>
-          )}
+          <StarRating
+            label="Communication Skill"
+            value={Number(evaluation.communicationScore ?? 0)}
+            canEdit={canEdit}
+            pending={
+              updateMutation.isPending &&
+              updateMutation.variables?.communicationScore !== undefined
+            }
+            onRate={(score) => updateMutation.mutate({ communicationScore: score })}
+            tone="purple"
+          />
         </div>
 
         {/* Module Scores (if available separately from test scores) */}
@@ -669,6 +662,106 @@ function EvaluationCard({
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Star Rating — 5 stars, 2 points each, out of 10. Used for both the
+// technical score and communication skill.
+// ---------------------------------------------------------------------------
+
+const STAR_TONES = {
+  blue: {
+    label: "text-blue-500",
+    chip: "bg-blue-100 text-blue-600",
+    value: "text-blue-700",
+    max: "text-blue-400",
+    box: "bg-blue-50 border border-dashed border-blue-300",
+    filled: "fill-blue-400 text-blue-400",
+    half: "fill-blue-400/50 text-blue-400",
+    empty: "text-blue-200 hover:text-blue-300",
+    spinner: "text-blue-500",
+    hint: "text-blue-500",
+  },
+  purple: {
+    label: "text-purple-500",
+    chip: "bg-purple-100 text-purple-600",
+    value: "text-purple-600",
+    max: "text-purple-400",
+    box: "bg-purple-50 border border-dashed border-purple-300",
+    filled: "fill-purple-400 text-purple-400",
+    half: "fill-purple-400/50 text-purple-400",
+    empty: "text-purple-200 hover:text-purple-300",
+    spinner: "text-purple-500",
+    hint: "text-purple-500",
+  },
+} as const;
+
+function StarRating({
+  label,
+  value,
+  canEdit,
+  pending,
+  onRate,
+  tone,
+}: {
+  label: string;
+  /** Out of 10 */
+  value: number;
+  canEdit: boolean;
+  pending: boolean;
+  onRate: (score: number) => void;
+  tone: keyof typeof STAR_TONES;
+}) {
+  const [hoveredStar, setHoveredStar] = useState<number | null>(null);
+  const t = STAR_TONES[tone];
+  const filled = hoveredStar !== null ? hoveredStar + 1 : value / 2;
+
+  return (
+    <div>
+      <div className="flex items-center gap-1.5 mb-2">
+        <p className={`text-[10px] font-bold uppercase tracking-wider ${t.label}`}>
+          {label}
+        </p>
+        {canEdit && (
+          <span className={`flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-semibold ${t.chip}`}>
+            <Pencil className="h-2.5 w-2.5" />
+            Editable
+          </span>
+        )}
+      </div>
+      <div className="flex items-end gap-1.5">
+        <span className={`text-2xl font-bold tabular-nums leading-none ${t.value}`}>
+          {hoveredStar !== null ? (hoveredStar + 1) * 2 : value}
+        </span>
+        <span className={`text-sm font-medium leading-none pb-0.5 ${t.max}`}>/ 10</span>
+      </div>
+      <div className={`mt-2 flex items-center gap-1.5 rounded-lg px-2 py-1.5 ${canEdit ? t.box : ""}`}>
+        {pending && <Loader2 className={`h-3 w-3 animate-spin mr-1 ${t.spinner}`} />}
+        {Array.from({ length: 5 }).map((_, i) => (
+          <Star
+            key={i}
+            className={`h-5 w-5 transition-all ${
+              i < Math.floor(filled)
+                ? `${t.filled} drop-shadow-sm`
+                : i < filled
+                  ? t.half
+                  : canEdit
+                    ? t.empty
+                    : "text-muted-foreground/20"
+            } ${canEdit ? "cursor-pointer hover:scale-130 active:scale-95 transition-transform" : ""}`}
+            onMouseEnter={() => canEdit && setHoveredStar(i)}
+            onMouseLeave={() => canEdit && setHoveredStar(null)}
+            onClick={() => {
+              if (canEdit && !pending) onRate((i + 1) * 2);
+            }}
+          />
+        ))}
+      </div>
+      {canEdit && (
+        <p className={`mt-1 text-[10px] italic ${t.hint}`}>↑ Click stars to rate</p>
+      )}
     </div>
   );
 }

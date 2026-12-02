@@ -52,14 +52,11 @@ export default function CareerResumeSection({ templates, myCv }: CareerResumeSec
         <Card className="overflow-hidden border border-orange-100 bg-white shadow-lg dark:border-orange-900/40 dark:bg-slate-900">
           <div className="h-1 bg-gradient-to-r from-orange-400 to-rose-500" />
           <CardHeader>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <FileDown className="h-5 w-5 text-orange-500" />
-                <CardTitle className="text-lg font-semibold">Resume Templates</CardTitle>
-              </div>
-              <Badge className="rounded-lg bg-gradient-to-r from-rose-500 to-red-500 text-xs text-white shadow-sm">Required</Badge>
+            <div className="flex items-center gap-2">
+              <FileDown className="h-5 w-5 text-orange-500" />
+              <CardTitle className="text-lg font-semibold">Resume Templates</CardTitle>
             </div>
-            <p className="text-xs text-muted-foreground">Download a template, fill in your details, and upload your completed resume below</p>
+            <p className="text-xs text-muted-foreground">Optional — download a template if you'd like a starting point, then upload your resume</p>
           </CardHeader>
           <CardContent>
             {templates && templates.length > 0 ? (

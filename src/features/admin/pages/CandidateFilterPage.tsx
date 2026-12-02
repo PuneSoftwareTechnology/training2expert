@@ -1,6 +1,17 @@
 import { useState, useRef, useEffect, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, Download, Mail, MessageSquare, Pencil, Search, Users, X } from "lucide-react";
+import {
+  Check,
+  Download,
+  Mail,
+  MessageSquare,
+  Pencil,
+  Search,
+  UserCheck,
+  UserMinus,
+  Users,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -39,7 +50,20 @@ import { FilterActions } from "@/components/ui/filter-actions";
 
 import { adminService } from "@/services/admin.service";
 import { getErrorMessage } from "@/services/api";
-import type { CandidateReportRow } from "@/types/admin.types";
+import type {
+  CandidateReportRow,
+  CourseStatusFilter,
+  HrPortalFilter,
+} from "@/types/admin.types";
+import { HR_PORTAL_FILTERS, hrPortalText } from "@/constants/recruiter-visibility";
+import { COURSE_STATUS_FILTERS, courseStatusLabel } from "@/constants/course-status";
+import { CourseStatusBadge } from "@/components/ui/course-status-badge";
+import {
+  ExcludeFromHrPortalDialog,
+  HrPortalSelect,
+  useHrPortalMutation,
+} from "../components/HrPortal";
+import { getTechnicalScore, scorePillClass } from "@/utils/technical-score";
 import {
   FILTER_BAR,
   FILTER_FIELD,
@@ -68,9 +92,10 @@ function exportCandidatesCsv(items: CandidateReportRow[]) {
     "Area",
     "City",
     "Experience",
-    "Tech",
-    "Comm",
-    "Completion",
+    "Technical Score",
+    "Communication Skill",
+    "Course Status",
+    "HR Portal",
     "Remarks",
   ];
 
@@ -82,18 +107,6 @@ function exportCandidatesCsv(items: CandidateReportRow[]) {
   };
 
   const rows = items.map((r, i) => {
-    const tech =
-      r.technicalTotalMarks > 0
-        ? `${r.technicalMarksScored}/${r.technicalTotalMarks} (${Math.round(
-            (r.technicalMarksScored / r.technicalTotalMarks) * 100,
-          )}%)`
-        : `${r.technicalMarksScored}/${r.technicalTotalMarks}`;
-    const completion =
-      r.completionStatus === "COMPLETED"
-        ? "Completed"
-        : r.completionStatus
-          ? "Active"
-          : "-";
     return [
       i + 1,
       r.name,
@@ -102,9 +115,10 @@ function exportCandidatesCsv(items: CandidateReportRow[]) {
       r.area ?? "-",
       r.city ?? "-",
       `${r.itExperienceYears} yrs`,
-      tech,
-      `${r.communicationScore}/10`,
-      completion,
+      getTechnicalScore(r).text,
+      `${Number(r.communicationScore)}/10`,
+      courseStatusLabel(r.completionStatus),
+      hrPortalText(r),
       r.remarks ?? "",
     ]
       .map(escape)
@@ -128,6 +142,10 @@ export default function CandidateFilterPage() {
   const [expRange, setExpRange] = useState("");
   const [minTech, setMinTech] = useState("");
   const [minComm, setMinComm] = useState("");
+  const [courseStatus, setCourseStatus] = useState<CourseStatusFilter | "">("");
+  const [hrPortal, setHrPortal] = useState<HrPortalFilter | "">("");
+  // Students the bulk "Exclude from HR portal" dialog is open for
+  const [excludeIds, setExcludeIds] = useState<string[] | null>(null);
 
   const selectedExpRange = EXP_RANGES.find((r) => r.label === expRange);
   const [searchQuery, setSearchQuery] = useState("");
@@ -147,7 +165,7 @@ export default function CandidateFilterPage() {
       "admin",
       "reports",
       "candidates",
-      { course, city, expRange, minTech, minComm },
+      { course, city, expRange, minTech, minComm, courseStatus, hrPortal },
     ],
     queryFn: () =>
       adminService.getCandidateReport({
@@ -157,6 +175,8 @@ export default function CandidateFilterPage() {
         maxExperience: selectedExpRange?.max,
         minTechnicalRating: minTech ? Number(minTech) : undefined,
         minCommunicationRating: minComm ? Number(minComm) : undefined,
+        courseStatus: courseStatus || undefined,
+        hrPortal: hrPortal || undefined,
       }),
   });
 
@@ -179,8 +199,11 @@ export default function CandidateFilterPage() {
   // and typing in the email form don't re-render the whole candidate list.
   const pagination = usePagination(
     filteredItems,
-    `${course}|${city}|${expRange}|${minTech}|${minComm}|${searchQuery}`,
+    `${course}|${city}|${expRange}|${minTech}|${minComm}|${courseStatus}|${hrPortal}|${searchQuery}`,
   );
+
+  // Bulk "Include in HR portal"; excluding goes through the reason dialog
+  const includeMutation = useHrPortalMutation(() => setSelectedIds([]));
 
   const downloadBulkMutation = useMutation({
     mutationFn: () => adminService.downloadBulkCvs(selectedIds),
@@ -311,6 +334,8 @@ export default function CandidateFilterPage() {
                 setExpRange("");
                 setMinTech("");
                 setMinComm("");
+                setCourseStatus("");
+                setHrPortal("");
                 setSearchQuery("");
               }}
               onRefresh={() => refetch()}
@@ -400,6 +425,48 @@ export default function CandidateFilterPage() {
                   />
                 </div>
                 <div className={`${FILTER_FIELD} min-w-32`}>
+                  <Label className={FILTER_LABEL}>Course Status</Label>
+                  <Select
+                    value={courseStatus || "ALL"}
+                    onValueChange={(v) =>
+                      setCourseStatus(v === "ALL" ? "" : (v as CourseStatusFilter))
+                    }
+                  >
+                    <SelectTrigger size="sm" className={FILTER_TRIGGER}>
+                      <SelectValue placeholder="All" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ALL">All</SelectItem>
+                      {COURSE_STATUS_FILTERS.map((f) => (
+                        <SelectItem key={f.value} value={f.value}>
+                          {f.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className={`${FILTER_FIELD} min-w-32`}>
+                  <Label className={FILTER_LABEL}>HR Portal</Label>
+                  <Select
+                    value={hrPortal || "ALL"}
+                    onValueChange={(v) =>
+                      setHrPortal(v === "ALL" ? "" : (v as HrPortalFilter))
+                    }
+                  >
+                    <SelectTrigger size="sm" className={FILTER_TRIGGER}>
+                      <SelectValue placeholder="All" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ALL">All</SelectItem>
+                      {HR_PORTAL_FILTERS.map((f) => (
+                        <SelectItem key={f.value} value={f.value}>
+                          {f.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className={`${FILTER_FIELD} min-w-32`}>
                   <Label className={FILTER_LABEL}>Search</Label>
                   <div className="relative">
                     <Search className={FILTER_SEARCH_ICON} />
@@ -447,12 +514,29 @@ export default function CandidateFilterPage() {
               >
                 <MessageSquare className="mr-1 h-3.5 w-3.5" /> Add Comment
               </Button>
+              <Button
+                size="sm"
+                className="bg-red-600 text-white hover:bg-red-700"
+                onClick={() => setExcludeIds(selectedIds)}
+              >
+                <UserMinus className="mr-1 h-3.5 w-3.5" /> Exclude from HR Portal
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  includeMutation.mutate({ studentIds: selectedIds, reason: null })
+                }
+                loading={includeMutation.isPending}
+              >
+                <UserCheck className="mr-1 h-3.5 w-3.5" /> Include in HR Portal
+              </Button>
             </div>
           )}
         </div>
 
         {isLoading ? (
-          <TableSkeleton rows={6} columns={12} />
+          <TableSkeleton rows={6} columns={14} />
         ) : (
           <>
           <Card className="border-emerald-200/60 overflow-hidden">
@@ -491,13 +575,16 @@ export default function CandidateFilterPage() {
                       Experience
                     </TableHead>
                     <TableHead className="text-white font-semibold text-xs uppercase tracking-wider">
-                      Tech
+                      Technical Score
                     </TableHead>
                     <TableHead className="text-white font-semibold text-xs uppercase tracking-wider">
-                      Comm
+                      Communication Skill
                     </TableHead>
                     <TableHead className="text-white font-semibold text-xs uppercase tracking-wider">
-                      Completion
+                      Course Status
+                    </TableHead>
+                    <TableHead className="text-white font-semibold text-xs uppercase tracking-wider">
+                      HR Portal
                     </TableHead>
                     <TableHead className="text-white font-semibold text-xs uppercase tracking-wider">
                       Remarks
@@ -528,53 +615,24 @@ export default function CandidateFilterPage() {
                         <TableCell>{row.itExperienceYears} yrs</TableCell>
                         <TableCell>
                           {(() => {
-                            const pct = row.technicalTotalMarks > 0
-                              ? Math.round((row.technicalMarksScored / row.technicalTotalMarks) * 100)
-                              : 0;
-                            const color = pct >= 70
-                              ? "border-green-200 bg-green-50 text-green-700"
-                              : pct >= 40
-                                ? "border-yellow-200 bg-yellow-50 text-yellow-700"
-                                : "border-red-200 bg-red-50 text-red-700";
+                            const tech = getTechnicalScore(row);
                             return (
-                              <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${color}`}>
-                                {row.technicalMarksScored}/{row.technicalTotalMarks}
-                                {row.technicalTotalMarks > 0 && ` (${pct}%)`}
+                              <span className={`inline-flex items-center whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium ${scorePillClass(tech.pct)}`}>
+                                {tech.text}
                               </span>
                             );
                           })()}
                         </TableCell>
                         <TableCell>
-                          {(() => {
-                            const score = Number(row.communicationScore);
-                            const color = score >= 7
-                              ? "border-green-200 bg-green-50 text-green-700"
-                              : score >= 4
-                                ? "border-yellow-200 bg-yellow-50 text-yellow-700"
-                                : "border-red-200 bg-red-50 text-red-700";
-                            return (
-                              <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${color}`}>
-                                {row.communicationScore}/10
-                              </span>
-                            );
-                          })()}
+                          <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${scorePillClass(Number(row.communicationScore) * 10)}`}>
+                            {Number(row.communicationScore)}/10
+                          </span>
                         </TableCell>
                         <TableCell>
-                          {(() => {
-                            const status = row.completionStatus;
-                            if (!status) return "-";
-                            const color =
-                              status === "COMPLETED"
-                                ? "border-green-200 bg-green-50 text-green-700"
-                                : "border-blue-200 bg-blue-50 text-blue-700";
-                            const label =
-                              status === "COMPLETED" ? "Completed" : "Active";
-                            return (
-                              <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${color}`}>
-                                {label}
-                              </span>
-                            );
-                          })()}
+                          <CourseStatusBadge status={row.completionStatus} />
+                        </TableCell>
+                        <TableCell>
+                          <HrPortalSelect row={row} studentId={row.id} />
                         </TableCell>
                         <TableCell className="max-w-[200px]">
                           {editingRemarkId === row.enrollmentId ? (
@@ -661,7 +719,7 @@ export default function CandidateFilterPage() {
                   ) : (
                     <TableRow>
                       <TableCell
-                        colSpan={13}
+                        colSpan={14}
                         className="py-8 text-center text-muted-foreground"
                       >
                         No candidates found
@@ -714,6 +772,12 @@ export default function CandidateFilterPage() {
             </div>
           </DialogContent>
         </Dialog>
+
+        <ExcludeFromHrPortalDialog
+          studentIds={excludeIds}
+          onClose={() => setExcludeIds(null)}
+          onExcluded={() => setSelectedIds([])}
+        />
 
         {/* Comment Dialog */}
         <Dialog open={commentDialog} onOpenChange={setCommentDialog}>

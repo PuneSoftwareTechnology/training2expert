@@ -51,6 +51,8 @@ import { adminService } from "@/services/admin.service";
 import { getErrorMessage } from "@/services/api";
 import { formatDate } from "@/utils/format";
 import type { RecruiterShortlist } from "@/types/admin.types";
+import { courseStatusLabel } from "@/constants/course-status";
+import { CourseStatusBadge } from "@/components/ui/course-status-badge";
 import {
   FILTER_BAR,
   FILTER_FIELD,
@@ -66,6 +68,7 @@ function exportShortlistCsv(items: RecruiterShortlist[]) {
     "Recruiter",
     "Company",
     "Course",
+    "Course Status",
     "Student Name",
     "Date Shortlisted",
   ];
@@ -83,6 +86,7 @@ function exportShortlistCsv(items: RecruiterShortlist[]) {
       r.recruiterName,
       r.companyName || "",
       r.course,
+      courseStatusLabel(r.completionStatus),
       r.studentName,
       r.dateOfShortlist ? formatDate(r.dateOfShortlist) : "",
     ]
@@ -383,7 +387,7 @@ export default function RecruiterShortlistPage() {
         </div>
 
         {isLoading ? (
-          <TableSkeleton rows={6} columns={7} />
+          <TableSkeleton rows={6} columns={8} />
         ) : filteredItems.length === 0 ? (
           <Card>
             <CardContent className="flex flex-col items-center gap-2 py-12 text-center">
@@ -422,6 +426,9 @@ export default function RecruiterShortlistPage() {
                           Course
                         </TableHead>
                         <TableHead className="text-xs font-semibold uppercase tracking-wider text-white">
+                          Course Status
+                        </TableHead>
+                        <TableHead className="text-xs font-semibold uppercase tracking-wider text-white">
                           Student Name
                         </TableHead>
                         <TableHead className="text-xs font-semibold uppercase tracking-wider text-white">
@@ -451,6 +458,9 @@ export default function RecruiterShortlistPage() {
                           </TableCell>
                           <TableCell>{item.companyName || "-"}</TableCell>
                           <TableCell>{item.course}</TableCell>
+                          <TableCell>
+                            <CourseStatusBadge status={item.completionStatus} />
+                          </TableCell>
                           <TableCell className="font-medium">
                             {item.studentName}
                           </TableCell>
@@ -527,6 +537,7 @@ export default function RecruiterShortlistPage() {
                           <span className="flex items-center gap-1">
                             <Briefcase className="h-3.5 w-3.5" /> {item.course}
                           </span>
+                          <CourseStatusBadge status={item.completionStatus} />
                         </div>
                         <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
                           <Calendar className="h-3 w-3" />{" "}

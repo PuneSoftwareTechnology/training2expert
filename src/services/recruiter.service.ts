@@ -4,6 +4,7 @@ import type { RecruiterCandidate, StudentProfileFull } from '@/types/student.typ
 
 interface CandidateFilters {
   course?: string;
+  courseStatus?: 'IN_PROGRESS' | 'COMPLETED';
   city?: string;
   area?: string;
   minExperience?: number;

@@ -66,6 +66,7 @@ export interface RecruiterShortlist {
   recruiterName: string;
   companyName: string;
   course: string;
+  completionStatus: string;
   studentName: string;
   studentId: string;
   dateOfShortlist: string;
@@ -95,10 +96,26 @@ export interface CandidateReportRow {
   itExperienceYears: number;
   technicalMarksScored: number;
   technicalTotalMarks: number;
+  /** Admin-entered technical score out of 10 (0 = not rated yet). */
+  technicalScore: number;
   communicationScore: number;
   remarks?: string;
   cvUrl?: string;
+  isApproved: boolean;
+  /** Set when an admin took the student off the recruiter portal. */
+  recruiterHiddenReason: RecruiterHiddenReason | null;
+  recruiterHiddenAt: string | null;
 }
+
+export type RecruiterHiddenReason =
+  | "PLACED"
+  | "NOT_LOOKING"
+  | "NOT_RESPONDING"
+  | "OTHER";
+
+export type HrPortalFilter = "INCLUDED" | "EXCLUDED";
+
+export type CourseStatusFilter = "IN_PROGRESS" | "COMPLETED";
 
 export interface FeeDueRow {
   id: string;
@@ -122,11 +139,18 @@ export interface EnrollmentFigureRow {
 }
 
 export interface PlacementRow {
+  /** Enrollment id */
   id: string;
+  studentId: string;
   name: string;
   phone?: string;
   course: string;
+  completionStatus: string;
+  /** Only set once the course is Completed */
   courseEndDate?: string;
+  isApproved: boolean;
+  recruiterHiddenReason: RecruiterHiddenReason | null;
+  recruiterHiddenAt: string | null;
   placementStatus: PlacementStatus;
   companyName?: string;
   contactedDate?: string;

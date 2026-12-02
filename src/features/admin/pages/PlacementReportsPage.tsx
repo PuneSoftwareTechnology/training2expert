@@ -13,6 +13,7 @@ import {
   ChevronDown,
   ChevronUp,
   Pencil,
+  Search,
   Undo2,
 } from "lucide-react";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -52,13 +53,22 @@ import { adminService } from "@/services/admin.service";
 import { getErrorMessage } from "@/services/api";
 import { PLACEMENT_STATUSES } from "@/constants/courses";
 import { formatDate } from "@/utils/format";
-import type { PlacementRow } from "@/types/admin.types";
+import type {
+  CourseStatusFilter,
+  HrPortalFilter,
+  PlacementRow,
+} from "@/types/admin.types";
+import { COURSE_STATUS_FILTERS, courseStatusLabel } from "@/constants/course-status";
+import { HR_PORTAL_FILTERS, hrPortalText } from "@/constants/recruiter-visibility";
+import { CourseStatusBadge } from "@/components/ui/course-status-badge";
+import { HrPortalSelect } from "../components/HrPortal";
 import {
   FILTER_BAR,
   FILTER_FIELD,
   FILTER_LABEL,
   FILTER_INPUT,
   FILTER_TRIGGER,
+  FILTER_SEARCH_ICON,
 } from "@/constants/filter-bar";
 
 const STATUS_OPTIONS = PLACEMENT_STATUSES.map((s) => ({ ...s }));
@@ -90,6 +100,11 @@ const buildContactedColumns = (
         {getValue<string>()}
       </Badge>
     ),
+  },
+  {
+    accessorKey: "completionStatus",
+    header: "Course Status",
+    cell: ({ getValue }) => <CourseStatusBadge status={getValue<string>()} />,
   },
   {
     accessorKey: "courseEndDate",
@@ -138,6 +153,13 @@ const buildContactedColumns = (
     },
   },
   {
+    id: "hrPortal",
+    header: "HR Portal",
+    cell: ({ row }) => (
+      <HrPortalSelect row={row.original} studentId={row.original.studentId} />
+    ),
+  },
+  {
     id: "actions",
     header: () => <span className="sr-only">Actions</span>,
     cell: ({ row }) => (
@@ -157,6 +179,25 @@ const buildContactedColumns = (
   },
 ];
 
+const INITIAL_FILTERS = {
+  fromDate: "",
+  toDate: "",
+  course: "",
+  status: "",
+  courseStatus: "" as CourseStatusFilter | "",
+  hrPortal: "" as HrPortalFilter | "",
+};
+
+/** Search box: name, phone, course, company. */
+function matchesSearch(row: PlacementRow, q: string) {
+  return (
+    row.name.toLowerCase().includes(q) ||
+    (row.phone ?? "").includes(q) ||
+    row.course.toLowerCase().includes(q) ||
+    (row.companyName ?? "").toLowerCase().includes(q)
+  );
+}
+
 /* ─── Editable row state ─── */
 interface EditState {
   [enrollmentId: string]: {
@@ -167,12 +208,8 @@ interface EditState {
 
 export default function PlacementReportsPage() {
   const queryClient = useQueryClient();
-  const [filters, setFilters] = useState({
-    fromDate: "",
-    toDate: "",
-    course: "",
-    status: "",
-  });
+  const [filters, setFilters] = useState(INITIAL_FILTERS);
+  const [searchQuery, setSearchQuery] = useState("");
   const [editState, setEditState] = useState<EditState>({});
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
   const [contactConfirm, setContactConfirm] = useState<{
@@ -194,22 +231,29 @@ export default function PlacementReportsPage() {
         toDate: filters.toDate || undefined,
         course: filters.course || undefined,
         status: filters.status || undefined,
+        courseStatus: filters.courseStatus || undefined,
+        hrPortal: filters.hrPortal || undefined,
       }),
   });
 
-  const notContacted = data?.notContacted ?? [];
+  const allNotContacted = data?.notContacted ?? [];
   const contacted = data?.contacted ?? [];
+  const q = searchQuery.trim().toLowerCase();
+  const notContacted = useMemo(
+    () => (q ? allNotContacted.filter((r) => matchesSearch(r, q)) : allNotContacted),
+    [allNotContacted, q],
+  );
   const courses = data?.courses ?? [];
 
   /* ─── Summary stats ─── */
   const stats = useMemo(() => {
-    const total = contacted.length + notContacted.length;
+    const total = contacted.length + allNotContacted.length;
     const placedCount = contacted.filter(
       (r) => r.placementStatus === "PLACED",
     ).length;
     const rate = total > 0 ? Math.round((placedCount / total) * 100) : 0;
     return { placedCount, total, rate };
-  }, [contacted, notContacted]);
+  }, [contacted, allNotContacted]);
 
   /* ─── Filtered contacted list ─── */
   const filteredContacted = useMemo(() => {
@@ -217,14 +261,15 @@ export default function PlacementReportsPage() {
     if (filters.course) list = list.filter((r) => r.course === filters.course);
     if (filters.status)
       list = list.filter((r) => r.placementStatus === filters.status);
+    if (q) list = list.filter((r) => matchesSearch(r, q));
     return list;
-  }, [contacted, filters.course, filters.status]);
+  }, [contacted, filters.course, filters.status, q]);
 
   /* ─── Pagination ───
      Only one page of rows is mounted. The desktop table and mobile cards are
      both in the DOM (CSS hides one), and typing in an expanded row's edit
      fields re-renders the page, so mounting every row made this slow. */
-  const filtersKey = JSON.stringify(filters);
+  const filtersKey = JSON.stringify({ ...filters, q });
   const notContactedPage = usePagination(notContacted, filtersKey);
   // Desktop "Contacted" uses DataTable's own pagination; this is for mobile cards
   const contactedMobilePage = usePagination(filteredContacted, filtersKey);
@@ -354,19 +399,23 @@ export default function PlacementReportsPage() {
       "Name",
       "Phone",
       "Course",
+      "Course Status",
       "Course End Date",
       "Placement Status",
       "Company",
       "Contacted Date",
+      "HR Portal",
     ];
     const rows = filteredContacted.map((r) => [
       r.name,
       r.phone ?? "",
       r.course,
+      courseStatusLabel(r.completionStatus),
       r.courseEndDate ? formatDate(r.courseEndDate) : "",
       r.placementStatus === "PLACED" ? "Placed" : "Not Placed",
       r.companyName ?? "",
       r.contactedDate ? formatDate(r.contactedDate) : "",
+      hrPortalText(r),
     ]);
     const csv = [headers, ...rows]
       .map((row) => row.map((v) => `"${v}"`).join(","))
@@ -400,9 +449,10 @@ export default function PlacementReportsPage() {
             </div>
           </div>
           <FilterActions
-            onReset={() =>
-              setFilters({ fromDate: "", toDate: "", course: "", status: "" })
-            }
+            onReset={() => {
+              setFilters(INITIAL_FILTERS);
+              setSearchQuery("");
+            }}
             onRefresh={() => refetch()}
             isFetching={isFetching}
           />
@@ -480,6 +530,66 @@ export default function PlacementReportsPage() {
               </SelectContent>
             </Select>
           </div>
+          <div className={`${FILTER_FIELD} min-w-32`}>
+            <Label className={FILTER_LABEL}>Course Status</Label>
+            <Select
+              value={filters.courseStatus || "ALL"}
+              onValueChange={(v) =>
+                setFilters((f) => ({
+                  ...f,
+                  courseStatus: v === "ALL" ? "" : (v as CourseStatusFilter),
+                }))
+              }
+            >
+              <SelectTrigger size="sm" className={FILTER_TRIGGER}>
+                <SelectValue placeholder="All" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All</SelectItem>
+                {COURSE_STATUS_FILTERS.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className={`${FILTER_FIELD} min-w-32`}>
+            <Label className={FILTER_LABEL}>HR Portal</Label>
+            <Select
+              value={filters.hrPortal || "ALL"}
+              onValueChange={(v) =>
+                setFilters((f) => ({
+                  ...f,
+                  hrPortal: v === "ALL" ? "" : (v as HrPortalFilter),
+                }))
+              }
+            >
+              <SelectTrigger size="sm" className={FILTER_TRIGGER}>
+                <SelectValue placeholder="All" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All</SelectItem>
+                {HR_PORTAL_FILTERS.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className={`${FILTER_FIELD} min-w-32`}>
+            <Label className={FILTER_LABEL}>Search</Label>
+            <div className="relative">
+              <Search className={FILTER_SEARCH_ICON} />
+              <Input
+                placeholder="Name, phone, course, company..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className={`${FILTER_INPUT} pl-7`}
+              />
+            </div>
+          </div>
         </div>
 
         {/* Tabs */}
@@ -548,7 +658,7 @@ export default function PlacementReportsPage() {
               {/* NOT CONTACTED TAB */}
               <TabsContent value="not-contacted" className="mt-4">
                 {isLoading ? (
-                  <TableSkeleton rows={6} columns={5} />
+                  <TableSkeleton rows={6} columns={7} />
                 ) : notContacted.length === 0 ? (
                   <Card className="border-dashed">
                     <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
@@ -583,7 +693,13 @@ export default function PlacementReportsPage() {
                                     Course
                                   </th>
                                   <th className="px-4 py-3 text-left font-medium text-orange-900/70">
+                                    Course Status
+                                  </th>
+                                  <th className="px-4 py-3 text-left font-medium text-orange-900/70">
                                     Course End Date
+                                  </th>
+                                  <th className="px-4 py-3 text-left font-medium text-orange-900/70">
+                                    HR Portal
                                   </th>
                                   <th className="px-4 py-3 text-right font-medium text-orange-900/70">
                                     Actions
@@ -620,6 +736,9 @@ export default function PlacementReportsPage() {
                                             {row.course}
                                           </Badge>
                                         </td>
+                                        <td className="px-4 py-3">
+                                          <CourseStatusBadge status={row.completionStatus} />
+                                        </td>
                                         <td className="px-4 py-3 text-muted-foreground">
                                           {row.courseEndDate ? (
                                             <span className="flex items-center gap-1.5">
@@ -629,6 +748,9 @@ export default function PlacementReportsPage() {
                                           ) : (
                                             "-"
                                           )}
+                                        </td>
+                                        <td className="px-4 py-3">
+                                          <HrPortalSelect row={row} studentId={row.studentId} />
                                         </td>
                                         <td className="px-4 py-3">
                                           <div className="flex items-center justify-end gap-2">
@@ -672,7 +794,7 @@ export default function PlacementReportsPage() {
                                           key={`${row.id}-edit`}
                                           className="border-b last:border-0 bg-orange-50/30"
                                         >
-                                          <td colSpan={5} className="px-4 py-3">
+                                          <td colSpan={7} className="px-4 py-3">
                                             <div className="flex flex-wrap items-end gap-3 rounded-lg border border-dashed border-orange-200 bg-orange-50/50 p-3">
                                               <div className="space-y-1">
                                                 <Label className="text-xs text-orange-800">
@@ -779,6 +901,10 @@ export default function PlacementReportsPage() {
                                       </span>
                                     )}
                                   </div>
+                                  <div className="mt-2 flex flex-wrap items-start gap-2">
+                                    <CourseStatusBadge status={row.completionStatus} />
+                                    <HrPortalSelect row={row} studentId={row.studentId} />
+                                  </div>
                                 </div>
                               </div>
 
@@ -878,7 +1004,7 @@ export default function PlacementReportsPage() {
               {/* CONTACTED TAB */}
               <TabsContent value="contacted" className="mt-4 space-y-3">
                 {isLoading ? (
-                  <TableSkeleton rows={6} columns={7} />
+                  <TableSkeleton rows={6} columns={9} />
                 ) : filteredContacted.length === 0 ? (
                   <Card className="border-dashed">
                     <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
@@ -971,7 +1097,11 @@ export default function PlacementReportsPage() {
                                   : "Not Placed"}
                               </Badge>
                             </div>
-                            <div className="mt-3 flex justify-end">
+                            <div className="mt-3 flex flex-wrap items-start justify-between gap-2">
+                              <div className="flex flex-wrap items-start gap-2">
+                                <CourseStatusBadge status={row.completionStatus} />
+                                <HrPortalSelect row={row} studentId={row.studentId} />
+                              </div>
                               <Button
                                 variant="outline"
                                 size="sm"

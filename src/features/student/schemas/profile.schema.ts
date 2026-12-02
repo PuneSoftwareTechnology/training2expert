@@ -22,7 +22,9 @@ export const educationSchema = z.object({
 });
 
 export const workExperienceSchema = z.object({
-  employmentStatus: z.enum(['WORKING', 'NON_WORKING', 'FRESHER']),
+  employmentStatus: z.enum(['WORKING', 'NON_WORKING', 'FRESHER'], {
+    message: 'Select your employment status',
+  }),
   lastWorkedYear: z.coerce.number().min(1980, 'Year must be 1980 or later').max(currentYear, `Year must not be greater than ${currentYear}`).optional(),
   itExperienceYears: z.coerce.number().min(0).max(50).default(0),
   itExperienceMonths: z.coerce.number().min(0).max(11).default(0),
