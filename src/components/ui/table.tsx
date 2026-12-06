@@ -4,12 +4,16 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
+/**
+ * Every table scrolls inside a fixed-height box (header row stays put), so the
+ * page / rows bar right below it is always in view without scrolling the page.
+ * Hand-built <table>s wrap themselves in a div with this class to match.
+ */
+export const TABLE_SCROLL_BOX = "relative w-full overflow-auto max-h-[calc(100vh-280px)]";
+
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
-    <div
-      data-slot="table-container"
-      className="relative w-full overflow-auto max-h-[calc(100vh-280px)]"
-    >
+    <div data-slot="table-container" className={TABLE_SCROLL_BOX}>
       <table
         data-slot="table"
         className={cn("w-full caption-bottom text-sm", className)}

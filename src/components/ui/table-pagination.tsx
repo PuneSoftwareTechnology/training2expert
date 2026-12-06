@@ -21,7 +21,7 @@ interface TablePaginationProps {
   pageSize: PageSizeChoice;
   setPageSize: (choice: PageSizeChoice) => void;
   className?: string;
-  /** Smaller text and controls, for dense tables where the footer is secondary. */
+  /** Smaller text and controls. On by default so every table looks the same. */
   compact?: boolean;
 }
 
@@ -39,8 +39,8 @@ export function TablePagination({
   next,
   pageSize,
   setPageSize,
-  className = "px-2",
-  compact = false,
+  className = "px-2 py-1",
+  compact = true,
 }: TablePaginationProps) {
   // Include a caller's non-standard default (e.g. 10) so the select can show it
   const sizes = [

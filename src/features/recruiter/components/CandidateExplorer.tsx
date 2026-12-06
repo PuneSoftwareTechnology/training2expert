@@ -641,7 +641,6 @@ export function CandidateExplorer({ mode }: Props) {
                     columns={columns}
                     data={candidates}
                     pageSize={DEFAULT_PAGE_SIZE}
-                    paginationOnTop
                     wrapHeaders
                     tableClassName="text-xs"
                     emptyMessage={emptyMsg}
@@ -653,8 +652,6 @@ export function CandidateExplorer({ mode }: Props) {
 
             {/* Mobile cards */}
             <div className="space-y-2 md:hidden">
-              {/* Page / row count on top too, so it's seen without scrolling */}
-              <TablePagination {...mobilePage} compact />
               {selectableCandidates.length > 0 && (
                 <div className="flex items-center gap-2 px-1">
                   <Checkbox checked={allSelected} onCheckedChange={toggleSelectAll} aria-label="Select all" />

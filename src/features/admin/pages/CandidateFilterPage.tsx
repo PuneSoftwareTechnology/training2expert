@@ -589,8 +589,6 @@ export default function CandidateFilterPage() {
           <TableSkeleton rows={6} columns={14} />
         ) : (
           <>
-          {/* Page / row count on top too, so it's seen without scrolling */}
-          <TablePagination {...pagination} compact />
           <Card className="border-emerald-200/60 overflow-hidden">
             <CardContent className="p-0">
               <Table className="text-xs">

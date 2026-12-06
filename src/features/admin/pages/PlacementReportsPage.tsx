@@ -34,6 +34,7 @@ import { TablePagination } from "@/components/ui/table-pagination";
 import { usePagination } from "@/hooks/usePagination";
 import { Badge } from "@/components/ui/badge";
 import { DataTable, SortableHeader, serialNumberColumn } from "@/components/ui/data-table";
+import { TABLE_SCROLL_BOX } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   AlertDialog,
@@ -722,16 +723,15 @@ export default function PlacementReportsPage() {
                   </Card>
                 ) : (
                   <>
-                    {/* Page / row count on top too, so it's seen without scrolling */}
-                    <TablePagination {...notContactedPage} compact />
                     {/* Desktop table */}
                     <div className="hidden md:block">
                       <Card>
                         <CardContent className="p-0">
-                          <div className="overflow-x-auto">
+                          {/* Same fixed-height scroll box as every other table */}
+                          <div className={TABLE_SCROLL_BOX}>
                             <table className="w-full text-xs">
-                              <thead>
-                                <tr className="border-b bg-orange-50/60">
+                              <thead className="sticky top-0 z-10">
+                                <tr className="border-b bg-orange-50">
                                   <th className="w-12 px-2 py-2 text-left text-xs font-medium whitespace-nowrap text-orange-900/70">
                                     S.No
                                   </th>
@@ -1087,13 +1087,12 @@ export default function PlacementReportsPage() {
                   <>
                     {/* Desktop table */}
                     <div className="hidden md:block">
-                      <Card>
+                      <Card className="gap-0 py-0">
                         <CardContent className="p-0">
                           <DataTable
                             columns={contactedColumns}
                             data={filteredContacted}
                             pageSize={DEFAULT_PAGE_SIZE}
-                            paginationOnTop
                             tableClassName="text-xs"
                             emptyMessage="No contacted students found"
                           />

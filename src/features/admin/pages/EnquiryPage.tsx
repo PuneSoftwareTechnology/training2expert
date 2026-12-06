@@ -1022,7 +1022,6 @@ export default function EnquiryPage() {
                   columns={columns}
                   data={filteredData}
                   pageSize={50}
-                  compactPagination
                   resetPageKey={`${JSON.stringify(filters)}|${searchText}`}
                   emptyMessage="No enquiries found"
                   // Smaller header text (sort buttons included) so the

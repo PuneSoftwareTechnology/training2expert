@@ -41,13 +41,8 @@ interface DataTableProps<TData, TValue> {
    * user on an empty page. Data refreshes (star, edit) keep the current page.
    */
   resetPageKey?: unknown;
-  /** Smaller pagination footer (see TablePagination's compact). */
+  /** Smaller pagination footer (see TablePagination's compact). On by default. */
   compactPagination?: boolean;
-  /**
-   * Also show a compact page / rows bar above the table, so a long page
-   * doesn't hide that there are more rows until you scroll to the bottom.
-   */
-  paginationOnTop?: boolean;
   /** Extra classes for the table (e.g. "text-xs" for dense reports). */
   tableClassName?: string;
   /** Let long header titles wrap onto two lines so wide tables fit the screen. */
@@ -63,8 +58,7 @@ function DataTableInner<TData, TValue>({
   emptyMessage = "No results found",
   headerClassName,
   resetPageKey,
-  compactPagination = false,
-  paginationOnTop = false,
+  compactPagination = true,
   tableClassName,
   wrapHeaders = false,
 }: DataTableProps<TData, TValue>) {
@@ -130,9 +124,6 @@ function DataTableInner<TData, TValue>({
 
   return (
     <div className={compactPagination ? "space-y-1" : "space-y-2"}>
-      {paginationOnTop && (
-        <TablePagination {...paginationProps} compact className="px-2 pt-1" />
-      )}
       <Table className={tableClassName}>
         <TableHeader>
           {table.getHeaderGroups().map((headerGroup) => (
