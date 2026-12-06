@@ -37,6 +37,8 @@ import { TablePagination } from '@/components/ui/table-pagination';
 import { DEFAULT_PAGE_SIZE, usePagination } from '@/hooks/usePagination';
 import { getTechnicalScore, scorePillClass } from '@/utils/technical-score';
 import { NOTICE_PERIOD_OPTIONS, formatCtc, noticePeriodLabel } from '@/constants/notice-period';
+import { CV_STATUS_FILTERS } from '@/constants/cv-status';
+import type { CvStatusFilter } from '@/types/admin.types';
 
 const EXP_YEAR_OPTIONS = [0, 1, 2, 3, 4, 5, 6, 8, 10, 15, 20] as const;
 const TECH_SCORE_OPTIONS = [30, 40, 50, 60, 70, 80, 90] as const;
@@ -54,6 +56,7 @@ const INITIAL_FILTERS = {
   minCommunicationScore: '',
   maxCtc: '',
   maxNoticeDays: '',
+  cvStatus: '',
 };
 
 interface Props {
@@ -93,6 +96,7 @@ export function CandidateExplorer({ mode }: Props) {
         maxCtc: filters.maxCtc ? Number(filters.maxCtc) : undefined,
         // "0" (Immediate) is a real choice
         maxNoticeDays: filters.maxNoticeDays !== '' ? Number(filters.maxNoticeDays) : undefined,
+        cvStatus: (filters.cvStatus || undefined) as CvStatusFilter | undefined,
         shortlistedOnly: isShortlistMode,
       }),
   });
@@ -328,17 +332,17 @@ export function CandidateExplorer({ mode }: Props) {
       cell: ({ row }) => formatExperience(row.original.itExperienceYears, row.original.itExperienceMonths),
     },
     {
-      id: 'currentCtc', header: 'Current CTC', meta: { className: 'whitespace-normal leading-tight' },
+      id: 'currentCtc', header: 'Current CTC',
       accessorFn: (row) => row.currentCtc ?? -1,
       cell: ({ row }) => <span className="whitespace-nowrap">{formatCtc(row.original.currentCtc)}</span>,
     },
     {
-      id: 'noticePeriod', header: 'Notice Period', meta: { className: 'whitespace-normal leading-tight' },
+      id: 'noticePeriod', header: 'Notice Period',
       accessorFn: (row) => row.noticePeriodDays ?? -1,
       cell: ({ row }) => <span className="whitespace-nowrap">{noticePeriodLabel(row.original.noticePeriodDays)}</span>,
     },
     {
-      id: 'technicalScore', header: 'Technical Score', enableSorting: false, meta: { className: 'whitespace-normal leading-tight' },
+      id: 'technicalScore', header: 'Technical Score', enableSorting: false,
       cell: ({ row }) => {
         const tech = getTechnicalScore(row.original);
         return (
@@ -349,7 +353,7 @@ export function CandidateExplorer({ mode }: Props) {
       },
     },
     {
-      id: 'communicationScore', header: 'Communication Skill', enableSorting: false, meta: { className: 'whitespace-normal leading-tight' },
+      id: 'communicationScore', header: 'Communication Skill', enableSorting: false,
       cell: ({ row }) => {
         const score = Number(row.original.communicationScore);
         return (
@@ -522,6 +526,16 @@ export function CandidateExplorer({ mode }: Props) {
                     </SelectContent>
                   </Select>
                 </div>
+                <div className="space-y-0.5">
+                  <Label className="text-[11px] text-muted-foreground">CV Status</Label>
+                  <Select value={filters.cvStatus || 'ALL'} onValueChange={(v) => setFilter('cvStatus', v === 'ALL' ? '' : v)}>
+                    <SelectTrigger className="h-8 w-full text-xs sm:w-28"><SelectValue placeholder="All" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ALL">All</SelectItem>
+                      {CV_STATUS_FILTERS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
                 <div className="col-span-2 space-y-0.5">
                   <Label className="text-[11px] text-muted-foreground">Search</Label>
                   <div className="relative">
@@ -628,6 +642,7 @@ export function CandidateExplorer({ mode }: Props) {
                     data={candidates}
                     pageSize={DEFAULT_PAGE_SIZE}
                     paginationOnTop
+                    wrapHeaders
                     tableClassName="text-xs"
                     emptyMessage={emptyMsg}
                     headerClassName={tableHeaderClass}

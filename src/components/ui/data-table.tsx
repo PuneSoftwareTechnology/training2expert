@@ -50,6 +50,8 @@ interface DataTableProps<TData, TValue> {
   paginationOnTop?: boolean;
   /** Extra classes for the table (e.g. "text-xs" for dense reports). */
   tableClassName?: string;
+  /** Let long header titles wrap onto two lines so wide tables fit the screen. */
+  wrapHeaders?: boolean;
 }
 
 function DataTableInner<TData, TValue>({
@@ -64,6 +66,7 @@ function DataTableInner<TData, TValue>({
   compactPagination = false,
   paginationOnTop = false,
   tableClassName,
+  wrapHeaders = false,
 }: DataTableProps<TData, TValue>) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
@@ -142,8 +145,11 @@ function DataTableInner<TData, TValue>({
                   key={header.id}
                   className={[
                     headerClassName
-                      ? "text-white font-semibold text-xs uppercase tracking-wider"
+                      ? wrapHeaders
+                        ? "text-white font-semibold text-[11px] uppercase leading-tight whitespace-normal py-1.5"
+                        : "text-white font-semibold text-xs uppercase tracking-wider"
                       : "",
+                    !headerClassName && wrapHeaders ? "whitespace-normal leading-tight" : "",
                     (header.column.columnDef.meta as { className?: string })
                       ?.className ?? "",
                   ]

@@ -2,6 +2,8 @@ import { api, extractData } from './api';
 import type { RecruiterShortlist } from '@/types/admin.types';
 import type { RecruiterCandidate, StudentProfileFull } from '@/types/student.types';
 
+import type { CvStatusFilter } from '@/types/admin.types';
+
 interface CandidateFilters {
   course?: string;
   courseStatus?: 'IN_PROGRESS' | 'COMPLETED';
@@ -14,6 +16,7 @@ interface CandidateFilters {
   /** Lakhs per annum */
   maxCtc?: number;
   maxNoticeDays?: number;
+  cvStatus?: CvStatusFilter;
   shortlistedOnly?: boolean;
   page?: number;
   limit?: number;
