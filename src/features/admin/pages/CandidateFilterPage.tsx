@@ -605,26 +605,33 @@ export default function CandidateFilterPage() {
                         onCheckedChange={toggleAll}
                       />
                     </TableHead>
+                    {/* Short titles keep the table inside the screen */}
                     {[
-                      "S.No",
-                      "Name",
-                      "Course",
-                      "Location",
-                      "Exp",
-                      "Technical Score",
-                      "Comm. Skill",
-                      "Course Status",
-                      "Course End Date",
-                      "HR Portal",
-                      "Remarks",
-                      "Profile",
-                      "Actions",
+                      { key: "sno", title: "S.", label: "Serial number" },
+                      { key: "name", title: "Name" },
+                      { key: "course", title: "Course" },
+                      { key: "location", title: "Location" },
+                      { key: "exp", title: "Exp" },
+                      { key: "tech", title: "Tech. Score", label: "Technical score" },
+                      { key: "comm", title: "Comm. Skill", label: "Communication skill" },
+                      { key: "status", title: "Course Status" },
+                      { key: "end", title: "Course End Date" },
+                      { key: "hr", title: "HR Portal" },
+                      { key: "remarks", title: "Remarks" },
+                      {
+                        key: "profile",
+                        title: <User className="h-3.5 w-3.5" aria-hidden />,
+                        label: "Profile",
+                      },
+                      { key: "actions", title: "Actions" },
                     ].map((h) => (
                       <TableHead
-                        key={h}
+                        key={h.key}
+                        title={h.label}
+                        aria-label={h.label}
                         className="whitespace-normal py-1.5 text-[11px] font-semibold uppercase leading-tight tracking-wide text-white"
                       >
-                        {h}
+                        {h.title}
                       </TableHead>
                     ))}
                   </TableRow>
