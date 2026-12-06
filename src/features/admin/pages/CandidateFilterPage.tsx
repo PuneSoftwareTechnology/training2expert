@@ -595,7 +595,8 @@ export default function CandidateFilterPage() {
           <>
           <Card className="border-emerald-200/60 overflow-hidden">
             <CardContent className="p-0">
-              <Table className="text-xs">
+              {/* Tighter cell padding so all columns fit without sideways scroll */}
+              <Table className="text-xs [&_td]:px-1.5 [&_th]:px-1.5">
                 <TableHeader>
                   <TableRow className="bg-gradient-to-r from-emerald-500 to-green-600 border-0 hover:bg-transparent">
                     <TableHead className="w-8 text-white">
@@ -616,9 +617,9 @@ export default function CandidateFilterPage() {
                       { key: "exp", title: "Exp", narrow: true },
                       { key: "tech", title: "Tech. Score", label: "Technical score", narrow: true },
                       { key: "comm", title: "Comm. Skill", label: "Communication skill", narrow: true },
-                      { key: "status", title: "Course Status" },
-                      { key: "end", title: "Course End Date" },
-                      { key: "hr", title: "HR Portal" },
+                      { key: "status", title: "Course Status", narrow: true },
+                      { key: "end", title: "Course End Date", narrow: true },
+                      { key: "hr", title: "HR Portal", narrow: true },
                       { key: "remarks", title: "Remarks" },
                       {
                         key: "profile",
@@ -635,7 +636,10 @@ export default function CandidateFilterPage() {
                         // w-px = as narrow as the content; the spare width goes to Remarks
                         className={`whitespace-normal py-1.5 text-[11px] font-semibold uppercase leading-tight tracking-wide text-white ${
                           "narrow" in h && h.narrow ? "w-px" : ""
-                        } ${h.key === "remarks" ? "min-w-[220px]" : ""}`}
+                        } ${h.key === "remarks" ? "min-w-[160px]" : ""} ${
+                          // Fixed width; long names wrap onto the next line
+                          h.key === "name" ? "w-[120px] min-w-[120px] max-w-[120px]" : ""
+                        }`}
                       >
                         {h.title}
                       </TableHead>
@@ -655,14 +659,14 @@ export default function CandidateFilterPage() {
                         <TableCell className="text-muted-foreground">
                           {pagination.pageStart + index + 1}
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="w-[120px] min-w-[120px] max-w-[120px] whitespace-normal break-words">
                           <div className="font-medium">{row.name}</div>
                           {row.phone && (
                             <div className="text-[11px] text-muted-foreground">{row.phone}</div>
                           )}
                         </TableCell>
-                        <TableCell className="max-w-[120px] whitespace-normal">{row.course}</TableCell>
-                        <TableCell className="max-w-[120px] whitespace-normal">
+                        <TableCell className="max-w-[100px] whitespace-normal">{row.course}</TableCell>
+                        <TableCell className="max-w-[100px] whitespace-normal">
                           {[row.area, row.city].filter(Boolean).join(", ") || "-"}
                         </TableCell>
                         <TableCell>{row.itExperienceYears} yrs</TableCell>
@@ -690,7 +694,7 @@ export default function CandidateFilterPage() {
                         <TableCell>
                           <HrPortalSelect row={row} studentId={row.id} />
                         </TableCell>
-                        <TableCell className="min-w-[220px] whitespace-normal">
+                        <TableCell className="min-w-[160px] whitespace-normal">
                           {editingRemarkId === row.enrollmentId ? (
                             <div className="flex items-center gap-1">
                               <Input

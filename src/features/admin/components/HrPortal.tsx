@@ -163,7 +163,7 @@ export function HrPortalSelect({
       : "Recruiters can see this student";
 
   return (
-    <div className="min-w-32 space-y-0.5" title={title}>
+    <div className="w-fit space-y-0.5" title={title}>
       <Select
         value={excluded ? "EXCLUDED" : "INCLUDED"}
         disabled={mutation.isPending}
@@ -180,7 +180,8 @@ export function HrPortalSelect({
               : "border-green-200 bg-green-50 text-green-700"
           }`}
         >
-          <SelectValue />
+          {/* Short label in the box keeps the column narrow; the menu says it in full */}
+          <SelectValue>{excluded ? "Exclude" : "Include"}</SelectValue>
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="INCLUDED">Include in HR portal</SelectItem>
