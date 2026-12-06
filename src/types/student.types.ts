@@ -173,6 +173,9 @@ export interface RecruiterCandidate {
   /** Admin-entered technical score out of 10 (0 = not rated yet). */
   technicalScore: number;
   communicationScore: number;
+  /** True when the student uploaded a CV. The CV itself only comes from downloadCv. */
+  hasCv?: boolean;
+  /** Older backends sent the CV link instead of hasCv */
   cvUrl?: string;
   projectUrl?: string;
   isShortlisted: boolean;

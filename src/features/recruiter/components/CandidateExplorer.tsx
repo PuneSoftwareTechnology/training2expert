@@ -59,6 +59,9 @@ const INITIAL_FILTERS = {
   cvStatus: '',
 };
 
+/** The backend now sends hasCv instead of the CV link; older ones sent cvUrl. */
+const hasCv = (c: RecruiterCandidate) => c.hasCv ?? Boolean(c.cvUrl);
+
 interface Props {
   mode: 'candidates' | 'shortlist';
 }
@@ -296,9 +299,9 @@ export function CandidateExplorer({ mode }: Props) {
   };
 
   const columns: ColumnDef<RecruiterCandidate>[] = [
-    serialNumberColumn<RecruiterCandidate>(),
+    { ...serialNumberColumn<RecruiterCandidate>(), header: 'S.', meta: { className: 'w-px' } },
     {
-      id: 'select', enableSorting: false,
+      id: 'select', enableSorting: false, meta: { className: 'w-px' },
       header: () => (
         <Checkbox checked={allSelected} onCheckedChange={toggleSelectAll} aria-label="Select all" />
       ),
@@ -327,22 +330,22 @@ export function CandidateExplorer({ mode }: Props) {
     { accessorKey: 'city', header: 'City', cell: ({ getValue }) => getValue<string>() ?? '-' },
     { accessorKey: 'area', header: 'Area', cell: ({ getValue }) => getValue<string>() ?? '-' },
     {
-      id: 'experience', header: 'Experience',
+      id: 'experience', header: 'Exp', meta: { className: 'w-px' },
       accessorFn: (row) => row.itExperienceYears,
-      cell: ({ row }) => formatExperience(row.original.itExperienceYears, row.original.itExperienceMonths),
+      cell: ({ row }) => <span className="whitespace-nowrap">{formatExperience(row.original.itExperienceYears, row.original.itExperienceMonths)}</span>,
     },
     {
-      id: 'currentCtc', header: 'Current CTC',
+      id: 'currentCtc', header: 'CTC', meta: { className: 'w-px' },
       accessorFn: (row) => row.currentCtc ?? -1,
       cell: ({ row }) => <span className="whitespace-nowrap">{formatCtc(row.original.currentCtc)}</span>,
     },
     {
-      id: 'noticePeriod', header: 'Notice Period',
+      id: 'noticePeriod', header: 'Notice', meta: { className: 'w-px' },
       accessorFn: (row) => row.noticePeriodDays ?? -1,
       cell: ({ row }) => <span className="whitespace-nowrap">{noticePeriodLabel(row.original.noticePeriodDays)}</span>,
     },
     {
-      id: 'technicalScore', header: 'Technical Score', enableSorting: false,
+      id: 'technicalScore', header: 'Tech. Score', enableSorting: false, meta: { className: 'w-px' },
       cell: ({ row }) => {
         const tech = getTechnicalScore(row.original);
         return (
@@ -353,7 +356,7 @@ export function CandidateExplorer({ mode }: Props) {
       },
     },
     {
-      id: 'communicationScore', header: 'Communication Skill', enableSorting: false,
+      id: 'communicationScore', header: 'Comm. Skill', enableSorting: false, meta: { className: 'w-px' },
       cell: ({ row }) => {
         const score = Number(row.original.communicationScore);
         return (
@@ -364,7 +367,7 @@ export function CandidateExplorer({ mode }: Props) {
       },
     },
     {
-      id: 'project', header: 'Project', enableSorting: false,
+      id: 'project', header: 'Project', enableSorting: false, meta: { className: 'w-px' },
       cell: ({ row }) => {
         const c = row.original;
         if (!c.projectUrl) return <span className="text-muted-foreground">-</span>;
@@ -378,7 +381,7 @@ export function CandidateExplorer({ mode }: Props) {
       },
     },
     {
-      id: 'profile', header: 'Profile', enableSorting: false,
+      id: 'profile', header: 'Profile', enableSorting: false, meta: { className: 'w-px' },
       cell: ({ row }) => (
         <Button
           variant="ghost"
@@ -392,12 +395,12 @@ export function CandidateExplorer({ mode }: Props) {
       ),
     },
     {
-      id: 'actions', header: 'Actions', enableSorting: false,
+      id: 'actions', header: 'Actions', enableSorting: false, meta: { className: 'w-px' },
       cell: ({ row }) => {
         const c = row.original;
         return (
           <div className="flex gap-1.5">
-            {c.cvUrl && (
+            {hasCv(c) && (
               <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleDownload(c.id)} disabled={isLimitReached}
                 title={isLimitReached ? 'Download limit reached' : 'Download CV'} aria-label={`Download CV of ${c.name}`}>
                 <Download className="h-3.5 w-3.5" />
@@ -416,8 +419,8 @@ export function CandidateExplorer({ mode }: Props) {
   if (isError) return <QueryError error={error} onRetry={refetch} />;
 
   const filterCardClass = isShortlistMode
-    ? 'border-emerald-100/70 bg-gradient-to-br from-emerald-50/40 to-teal-50/30'
-    : 'border-indigo-100/70 bg-gradient-to-br from-indigo-50/40 to-sky-50/30';
+    ? 'border-emerald-200/70 bg-gradient-to-r from-emerald-100 to-teal-100'
+    : 'border-indigo-200/70 bg-gradient-to-r from-indigo-100 to-sky-100';
   const tableHeaderClass = isShortlistMode
     ? 'bg-gradient-to-r from-emerald-600 to-teal-600'
     : 'bg-gradient-to-r from-indigo-600 to-sky-600';
@@ -430,92 +433,94 @@ export function CandidateExplorer({ mode }: Props) {
         {/* Filters + Bulk Actions */}
         <Card className={filterCardClass}>
           <CardContent className="px-3 py-2.5">
-            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end">
-              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-end sm:gap-2">
-                <div className="space-y-0.5">
-                  <Label className="text-[11px] text-muted-foreground">Skill</Label>
+            {/* All filters on one row from laptop width (each one shrinks to share it);
+                wraps on smaller screens */}
+            <div className="flex flex-col gap-2 lg:flex-row lg:items-end">
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-end lg:min-w-0 lg:flex-1 lg:flex-nowrap">
+                <div className="min-w-0 space-y-0.5 sm:min-w-24 sm:flex-1 lg:min-w-0">
+                  <Label className="block truncate text-[11px] font-semibold text-foreground/70">Skill</Label>
                   <Select value={filters.course || 'ALL'} onValueChange={(v) => setFilter('course', v === 'ALL' ? '' : v)}>
-                    <SelectTrigger className="h-8 w-full text-xs sm:w-32"><SelectValue placeholder="All" /></SelectTrigger>
+                    <SelectTrigger className="h-8 w-full bg-white text-xs"><SelectValue placeholder="All" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="ALL">All</SelectItem>
                       {courses.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-0.5">
-                  <Label className="text-[11px] text-muted-foreground">City</Label>
+                <div className="min-w-0 space-y-0.5 sm:min-w-24 sm:flex-1 lg:min-w-0">
+                  <Label className="block truncate text-[11px] font-semibold text-foreground/70">City</Label>
                   <Select value={filters.city || 'ALL'} onValueChange={(v) => setFilter('city', v === 'ALL' ? '' : v)}>
-                    <SelectTrigger className="h-8 w-full text-xs sm:w-32"><SelectValue placeholder="All" /></SelectTrigger>
+                    <SelectTrigger className="h-8 w-full bg-white text-xs"><SelectValue placeholder="All" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="ALL">All</SelectItem>
                       {cities.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-0.5">
-                  <Label className="text-[11px] text-muted-foreground">Area</Label>
+                <div className="min-w-0 space-y-0.5 sm:min-w-24 sm:flex-1 lg:min-w-0">
+                  <Label className="block truncate text-[11px] font-semibold text-foreground/70">Area</Label>
                   <Select value={filters.area || 'ALL'} onValueChange={(v) => setFilter('area', v === 'ALL' ? '' : v)}>
-                    <SelectTrigger className="h-8 w-full text-xs sm:w-32"><SelectValue placeholder="All" /></SelectTrigger>
+                    <SelectTrigger className="h-8 w-full bg-white text-xs"><SelectValue placeholder="All" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="ALL">All</SelectItem>
                       {areas.map((a) => <SelectItem key={a} value={a}>{a}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-0.5">
-                  <Label className="text-[11px] text-muted-foreground">Min IT Exp</Label>
+                <div className="min-w-0 space-y-0.5 sm:min-w-24 sm:flex-1 lg:min-w-0">
+                  <Label className="block truncate text-[11px] font-semibold text-foreground/70">Min Exp</Label>
                   <Select value={filters.minExperience || 'ALL'} onValueChange={(v) => setFilter('minExperience', v === 'ALL' ? '' : v)}>
-                    <SelectTrigger className="h-8 w-full text-xs sm:w-28"><SelectValue placeholder="All" /></SelectTrigger>
+                    <SelectTrigger className="h-8 w-full bg-white text-xs"><SelectValue placeholder="All" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="ALL">All</SelectItem>
                       {EXP_YEAR_OPTIONS.map((y) => <SelectItem key={y} value={String(y)}>{y} yrs</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-0.5">
-                  <Label className="text-[11px] text-muted-foreground">Max IT Exp</Label>
+                <div className="min-w-0 space-y-0.5 sm:min-w-24 sm:flex-1 lg:min-w-0">
+                  <Label className="block truncate text-[11px] font-semibold text-foreground/70">Max Exp</Label>
                   <Select value={filters.maxExperience || 'ALL'} onValueChange={(v) => setFilter('maxExperience', v === 'ALL' ? '' : v)}>
-                    <SelectTrigger className="h-8 w-full text-xs sm:w-28"><SelectValue placeholder="All" /></SelectTrigger>
+                    <SelectTrigger className="h-8 w-full bg-white text-xs"><SelectValue placeholder="All" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="ALL">All</SelectItem>
                       {EXP_YEAR_OPTIONS.map((y) => <SelectItem key={y} value={String(y)}>{y} yrs</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-0.5">
-                  <Label className="text-[11px] text-muted-foreground">Min Tech Score</Label>
+                <div className="min-w-0 space-y-0.5 sm:min-w-24 sm:flex-1 lg:min-w-0">
+                  <Label className="block truncate text-[11px] font-semibold text-foreground/70">Min Tech</Label>
                   <Select value={filters.minTechnicalScore || 'ALL'} onValueChange={(v) => setFilter('minTechnicalScore', v === 'ALL' ? '' : v)}>
-                    <SelectTrigger className="h-8 w-full text-xs sm:w-28"><SelectValue placeholder="All" /></SelectTrigger>
+                    <SelectTrigger className="h-8 w-full bg-white text-xs"><SelectValue placeholder="All" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="ALL">All</SelectItem>
                       {TECH_SCORE_OPTIONS.map((s) => <SelectItem key={s} value={String(s)}>{s}%+</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-0.5">
-                  <Label className="text-[11px] text-muted-foreground">Min Communication</Label>
+                <div className="min-w-0 space-y-0.5 sm:min-w-24 sm:flex-1 lg:min-w-0">
+                  <Label className="block truncate text-[11px] font-semibold text-foreground/70">Min Comm</Label>
                   <Select value={filters.minCommunicationScore || 'ALL'} onValueChange={(v) => setFilter('minCommunicationScore', v === 'ALL' ? '' : v)}>
-                    <SelectTrigger className="h-8 w-full text-xs sm:w-28"><SelectValue placeholder="All" /></SelectTrigger>
+                    <SelectTrigger className="h-8 w-full bg-white text-xs"><SelectValue placeholder="All" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="ALL">All</SelectItem>
                       {COMM_SCORE_OPTIONS.map((s) => <SelectItem key={s} value={String(s)}>{s}+/10</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-0.5">
-                  <Label className="text-[11px] text-muted-foreground">Max CTC</Label>
+                <div className="min-w-0 space-y-0.5 sm:min-w-24 sm:flex-1 lg:min-w-0">
+                  <Label className="block truncate text-[11px] font-semibold text-foreground/70">Max CTC</Label>
                   <Select value={filters.maxCtc || 'ALL'} onValueChange={(v) => setFilter('maxCtc', v === 'ALL' ? '' : v)}>
-                    <SelectTrigger className="h-8 w-full text-xs sm:w-28"><SelectValue placeholder="All" /></SelectTrigger>
+                    <SelectTrigger className="h-8 w-full bg-white text-xs"><SelectValue placeholder="All" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="ALL">All</SelectItem>
                       {MAX_CTC_OPTIONS.map((c) => <SelectItem key={c} value={String(c)}>Up to {c} LPA</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-0.5">
-                  <Label className="text-[11px] text-muted-foreground">Notice Period</Label>
+                <div className="min-w-0 space-y-0.5 sm:min-w-24 sm:flex-1 lg:min-w-0">
+                  <Label className="block truncate text-[11px] font-semibold text-foreground/70">Notice</Label>
                   <Select value={filters.maxNoticeDays === '' ? 'ALL' : filters.maxNoticeDays} onValueChange={(v) => setFilter('maxNoticeDays', v === 'ALL' ? '' : v)}>
-                    <SelectTrigger className="h-8 w-full text-xs sm:w-28"><SelectValue placeholder="All" /></SelectTrigger>
+                    <SelectTrigger className="h-8 w-full bg-white text-xs"><SelectValue placeholder="All" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="ALL">All</SelectItem>
                       {NOTICE_PERIOD_OPTIONS.map((o) => (
@@ -526,37 +531,37 @@ export function CandidateExplorer({ mode }: Props) {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-0.5">
-                  <Label className="text-[11px] text-muted-foreground">CV Status</Label>
+                <div className="min-w-0 space-y-0.5 sm:min-w-24 sm:flex-1 lg:min-w-0">
+                  <Label className="block truncate text-[11px] font-semibold text-foreground/70">CV</Label>
                   <Select value={filters.cvStatus || 'ALL'} onValueChange={(v) => setFilter('cvStatus', v === 'ALL' ? '' : v)}>
-                    <SelectTrigger className="h-8 w-full text-xs sm:w-28"><SelectValue placeholder="All" /></SelectTrigger>
+                    <SelectTrigger className="h-8 w-full bg-white text-xs"><SelectValue placeholder="All" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="ALL">All</SelectItem>
                       {CV_STATUS_FILTERS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="col-span-2 space-y-0.5">
-                  <Label className="text-[11px] text-muted-foreground">Search</Label>
+                <div className="col-span-2 space-y-0.5 sm:min-w-40 sm:flex-[1.6] lg:min-w-28">
+                  <Label className="block truncate text-[11px] font-semibold text-foreground/70">Search</Label>
                   <div className="relative">
                     <Search className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                     <Input
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Name, skill, education, city..."
-                      className="h-8 w-full pl-7 text-xs sm:w-48"
+                      className="h-8 w-full bg-white pl-7 text-xs"
                     />
                   </div>
                 </div>
               </div>
 
-              <div className="ml-auto flex items-center gap-2">
+              <div className="ml-auto flex shrink-0 items-center gap-2">
                 <Badge
                   variant="outline"
                   className={
                     isShortlistMode
-                      ? 'h-8 border-emerald-200 bg-emerald-50 px-3 text-sm font-semibold text-emerald-700'
-                      : 'h-8 border-indigo-200 bg-indigo-50 px-3 text-sm font-semibold text-indigo-700'
+                      ? 'h-8 border-emerald-200 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-700'
+                      : 'h-8 border-indigo-200 bg-indigo-50 px-2.5 text-xs font-semibold text-indigo-700'
                   }
                 >
                   {candidates.length} {candidates.length === 1 ? 'candidate' : 'candidates'}
@@ -633,16 +638,19 @@ export function CandidateExplorer({ mode }: Props) {
           </Card>
         ) : (
           <>
-            {/* Desktop table */}
+            {/* Desktop table: same as Enquiry - fixed height, scrolls inside,
+                header row and page / rows bar stay in view */}
             <div className="hidden md:block">
-              <Card>
-                <CardContent className="p-0">
+              <Card className={`gap-0 overflow-hidden py-0 ${isShortlistMode ? 'border-emerald-200/60' : 'border-indigo-200/60'}`}>
+                <CardContent className="p-0 [&_[data-slot=table-container]]:max-h-[calc(100vh-230px)]">
                   <DataTable
                     columns={columns}
                     data={candidates}
                     pageSize={DEFAULT_PAGE_SIZE}
+                    resetPageKey={JSON.stringify({ filters, searchQuery })}
                     wrapHeaders
-                    tableClassName="text-xs"
+                    // Tighter cell padding, like the admin Candidate report
+                    tableClassName="text-xs [&_td]:px-1.5 [&_th]:px-1.5"
                     emptyMessage={emptyMsg}
                     headerClassName={tableHeaderClass}
                   />
@@ -719,7 +727,7 @@ export function CandidateExplorer({ mode }: Props) {
                           </span>
                         </div>
                         <div className="mt-2 flex flex-wrap gap-2">
-                          {c.cvUrl && (
+                          {hasCv(c) && (
                             <Button variant="outline" size="sm" className="h-7 flex-1 text-xs" onClick={() => handleDownload(c.id)} disabled={isLimitReached}>
                               <Download className="mr-1 h-3 w-3" /> CV
                             </Button>
