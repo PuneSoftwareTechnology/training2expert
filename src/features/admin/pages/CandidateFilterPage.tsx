@@ -605,13 +605,13 @@ export default function CandidateFilterPage() {
                     </TableHead>
                     {/* Short titles keep the table inside the screen */}
                     {[
-                      { key: "sno", title: "S.", label: "Serial number" },
+                      { key: "sno", title: "S.", label: "Serial number", narrow: true },
                       { key: "name", title: "Name" },
                       { key: "course", title: "Course" },
                       { key: "location", title: "Location" },
-                      { key: "exp", title: "Exp" },
-                      { key: "tech", title: "Tech. Score", label: "Technical score" },
-                      { key: "comm", title: "Comm. Skill", label: "Communication skill" },
+                      { key: "exp", title: "Exp", narrow: true },
+                      { key: "tech", title: "Tech. Score", label: "Technical score", narrow: true },
+                      { key: "comm", title: "Comm. Skill", label: "Communication skill", narrow: true },
                       { key: "status", title: "Course Status" },
                       { key: "end", title: "Course End Date" },
                       { key: "hr", title: "HR Portal" },
@@ -620,14 +620,18 @@ export default function CandidateFilterPage() {
                         key: "profile",
                         title: <User className="h-3.5 w-3.5" aria-hidden />,
                         label: "Profile",
+                        narrow: true,
                       },
-                      { key: "actions", title: "Actions" },
+                      { key: "actions", title: "Actions", narrow: true },
                     ].map((h) => (
                       <TableHead
                         key={h.key}
                         title={h.label}
                         aria-label={h.label}
-                        className="whitespace-normal py-1.5 text-[11px] font-semibold uppercase leading-tight tracking-wide text-white"
+                        // w-px = as narrow as the content; the spare width goes to Remarks
+                        className={`whitespace-normal py-1.5 text-[11px] font-semibold uppercase leading-tight tracking-wide text-white ${
+                          "narrow" in h && h.narrow ? "w-px" : ""
+                        } ${h.key === "remarks" ? "min-w-[220px]" : ""}`}
                       >
                         {h.title}
                       </TableHead>
@@ -682,7 +686,7 @@ export default function CandidateFilterPage() {
                         <TableCell>
                           <HrPortalSelect row={row} studentId={row.id} />
                         </TableCell>
-                        <TableCell className="max-w-[150px]">
+                        <TableCell className="min-w-[220px] whitespace-normal">
                           {editingRemarkId === row.enrollmentId ? (
                             <div className="flex items-center gap-1">
                               <Input
@@ -730,15 +734,15 @@ export default function CandidateFilterPage() {
                             </div>
                           ) : (
                             <div
-                              className="group flex cursor-pointer items-center gap-1 truncate text-xs"
+                              className="group flex cursor-pointer items-start gap-1 text-xs"
                               onClick={() => {
                                 setEditingRemarkId(row.enrollmentId);
                                 setEditingRemarkValue(row.remarks ?? "");
                               }}
                               title="Click to edit"
                             >
-                              <span className="truncate">{row.remarks || "-"}</span>
-                              <Pencil className="h-3 w-3 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+                              <span className="whitespace-pre-wrap break-words">{row.remarks || "-"}</span>
+                              <Pencil className="mt-0.5 h-3 w-3 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
                             </div>
                           )}
                         </TableCell>
