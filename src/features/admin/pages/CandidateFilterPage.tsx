@@ -7,6 +7,7 @@ import {
   MessageSquare,
   Pencil,
   Search,
+  User,
   UserCheck,
   UserMinus,
   Users,
@@ -49,12 +50,17 @@ import { PageTransition } from "@/components/animations/PageTransition";
 import { FilterActions } from "@/components/ui/filter-actions";
 
 import { adminService } from "@/services/admin.service";
+import { CANDIDATE_EMAIL_SUBJECT } from "@/constants/email";
 import { getErrorMessage } from "@/services/api";
 import type {
   CandidateReportRow,
   CourseStatusFilter,
+  CvStatusFilter,
   HrPortalFilter,
 } from "@/types/admin.types";
+import { CV_STATUS_FILTERS } from "@/constants/cv-status";
+import { formatDate } from "@/utils/format";
+import { ProfileDialog } from "../components/ProfileDialog";
 import { HR_PORTAL_FILTERS, hrPortalText } from "@/constants/recruiter-visibility";
 import { COURSE_STATUS_FILTERS, courseStatusLabel } from "@/constants/course-status";
 import { CourseStatusBadge } from "@/components/ui/course-status-badge";
@@ -83,6 +89,13 @@ const EXP_RANGES = [
   { label: "15+ Yrs", min: 15, max: undefined },
 ] as const;
 
+/**
+ * Excel turns "9/10" or "12/20" into a date (9-Oct, 20-Dec), so scores go
+ * into the CSV as "9 out of 10".
+ */
+const csvScore = (text: string) =>
+  text.replace(/(\d+(?:\.\d+)?)\/(\d+)/g, "$1 out of $2");
+
 function exportCandidatesCsv(items: CandidateReportRow[]) {
   const headers = [
     "S.No",
@@ -95,6 +108,8 @@ function exportCandidatesCsv(items: CandidateReportRow[]) {
     "Technical Score",
     "Communication Skill",
     "Course Status",
+    "Course End Date",
+    "CV",
     "HR Portal",
     "Remarks",
   ];
@@ -115,9 +130,11 @@ function exportCandidatesCsv(items: CandidateReportRow[]) {
       r.area ?? "-",
       r.city ?? "-",
       `${r.itExperienceYears} yrs`,
-      getTechnicalScore(r).text,
-      `${Number(r.communicationScore)}/10`,
+      csvScore(getTechnicalScore(r).text),
+      `${Number(r.communicationScore)} out of 10`,
       courseStatusLabel(r.completionStatus),
+      formatDate(r.courseEndDate) || "-",
+      r.cvUrl ? "Present" : "Missing",
       hrPortalText(r),
       r.remarks ?? "",
     ]
@@ -144,6 +161,8 @@ export default function CandidateFilterPage() {
   const [minComm, setMinComm] = useState("");
   const [courseStatus, setCourseStatus] = useState<CourseStatusFilter | "">("");
   const [hrPortal, setHrPortal] = useState<HrPortalFilter | "">("");
+  const [cvStatus, setCvStatus] = useState<CvStatusFilter | "">("");
+  const [profileStudentId, setProfileStudentId] = useState<string | null>(null);
   // Students the bulk "Exclude from HR portal" dialog is open for
   const [excludeIds, setExcludeIds] = useState<string[] | null>(null);
 
@@ -165,7 +184,7 @@ export default function CandidateFilterPage() {
       "admin",
       "reports",
       "candidates",
-      { course, city, expRange, minTech, minComm, courseStatus, hrPortal },
+      { course, city, expRange, minTech, minComm, courseStatus, hrPortal, cvStatus },
     ],
     queryFn: () =>
       adminService.getCandidateReport({
@@ -177,6 +196,7 @@ export default function CandidateFilterPage() {
         minCommunicationRating: minComm ? Number(minComm) : undefined,
         courseStatus: courseStatus || undefined,
         hrPortal: hrPortal || undefined,
+        cvStatus: cvStatus || undefined,
       }),
   });
 
@@ -199,7 +219,7 @@ export default function CandidateFilterPage() {
   // and typing in the email form don't re-render the whole candidate list.
   const pagination = usePagination(
     filteredItems,
-    `${course}|${city}|${expRange}|${minTech}|${minComm}|${courseStatus}|${hrPortal}|${searchQuery}`,
+    `${course}|${city}|${expRange}|${minTech}|${minComm}|${courseStatus}|${hrPortal}|${cvStatus}|${searchQuery}`,
   );
 
   // Bulk "Include in HR portal"; excluding goes through the reason dialog
@@ -234,7 +254,7 @@ export default function CandidateFilterPage() {
 
   const openEmailDialog = (ids: string[]) => {
     setEmailTargetIds(ids);
-    setEmailSubject("Regarding Your Application - Techvaa");
+    setEmailSubject(CANDIDATE_EMAIL_SUBJECT);
     setEmailBody("");
     setEmailDialog(true);
   };
@@ -321,7 +341,15 @@ export default function CandidateFilterPage() {
                 <Users className="h-5 w-5 text-white" />
               </div>
               <div>
-                <h2 className="text-2xl font-bold">Candidate Filter Report</h2>
+                <h2 className="flex items-center gap-2 text-2xl font-bold">
+                  Candidate Filter Report
+                  {!isLoading && (
+                    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-sm font-semibold text-emerald-700">
+                      {filteredItems.length}{" "}
+                      {filteredItems.length === 1 ? "candidate" : "candidates"}
+                    </span>
+                  )}
+                </h2>
                 <p className="text-sm text-muted-foreground">
                   Search and filter candidates by skills and ratings
                 </p>
@@ -336,6 +364,7 @@ export default function CandidateFilterPage() {
                 setMinComm("");
                 setCourseStatus("");
                 setHrPortal("");
+                setCvStatus("");
                 setSearchQuery("");
               }}
               onRefresh={() => refetch()}
@@ -467,6 +496,27 @@ export default function CandidateFilterPage() {
                   </Select>
                 </div>
                 <div className={`${FILTER_FIELD} min-w-32`}>
+                  <Label className={FILTER_LABEL}>CV Status</Label>
+                  <Select
+                    value={cvStatus || "ALL"}
+                    onValueChange={(v) =>
+                      setCvStatus(v === "ALL" ? "" : (v as CvStatusFilter))
+                    }
+                  >
+                    <SelectTrigger size="sm" className={FILTER_TRIGGER}>
+                      <SelectValue placeholder="All" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ALL">All</SelectItem>
+                      {CV_STATUS_FILTERS.map((f) => (
+                        <SelectItem key={f.value} value={f.value}>
+                          {f.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className={`${FILTER_FIELD} min-w-32`}>
                   <Label className={FILTER_LABEL}>Search</Label>
                   <div className="relative">
                     <Search className={FILTER_SEARCH_ICON} />
@@ -539,12 +589,14 @@ export default function CandidateFilterPage() {
           <TableSkeleton rows={6} columns={14} />
         ) : (
           <>
+          {/* Page / row count on top too, so it's seen without scrolling */}
+          <TablePagination {...pagination} compact />
           <Card className="border-emerald-200/60 overflow-hidden">
             <CardContent className="p-0">
-              <Table>
+              <Table className="text-xs">
                 <TableHeader>
                   <TableRow className="bg-gradient-to-r from-emerald-500 to-green-600 border-0 hover:bg-transparent">
-                    <TableHead className="w-10 text-white">
+                    <TableHead className="w-8 text-white">
                       <Checkbox
                         checked={
                           selectedIds.length === filteredItems.length &&
@@ -553,45 +605,28 @@ export default function CandidateFilterPage() {
                         onCheckedChange={toggleAll}
                       />
                     </TableHead>
-                    <TableHead className="text-white font-semibold text-xs uppercase tracking-wider w-12">
-                      S.No
-                    </TableHead>
-                    <TableHead className="text-white font-semibold text-xs uppercase tracking-wider">
-                      Name
-                    </TableHead>
-                    <TableHead className="text-white font-semibold text-xs uppercase tracking-wider">
-                      Course
-                    </TableHead>
-                    <TableHead className="text-white font-semibold text-xs uppercase tracking-wider">
-                      Phone
-                    </TableHead>
-                    <TableHead className="text-white font-semibold text-xs uppercase tracking-wider">
-                      Area
-                    </TableHead>
-                    <TableHead className="text-white font-semibold text-xs uppercase tracking-wider">
-                      City
-                    </TableHead>
-                    <TableHead className="text-white font-semibold text-xs uppercase tracking-wider">
-                      Experience
-                    </TableHead>
-                    <TableHead className="text-white font-semibold text-xs uppercase tracking-wider">
-                      Technical Score
-                    </TableHead>
-                    <TableHead className="text-white font-semibold text-xs uppercase tracking-wider">
-                      Communication Skill
-                    </TableHead>
-                    <TableHead className="text-white font-semibold text-xs uppercase tracking-wider">
-                      Course Status
-                    </TableHead>
-                    <TableHead className="text-white font-semibold text-xs uppercase tracking-wider">
-                      HR Portal
-                    </TableHead>
-                    <TableHead className="text-white font-semibold text-xs uppercase tracking-wider">
-                      Remarks
-                    </TableHead>
-                    <TableHead className="text-white font-semibold text-xs uppercase tracking-wider">
-                      Actions
-                    </TableHead>
+                    {[
+                      "S.No",
+                      "Name",
+                      "Course",
+                      "Location",
+                      "Exp",
+                      "Technical Score",
+                      "Comm. Skill",
+                      "Course Status",
+                      "Course End Date",
+                      "HR Portal",
+                      "Remarks",
+                      "Profile",
+                      "Actions",
+                    ].map((h) => (
+                      <TableHead
+                        key={h}
+                        className="whitespace-normal py-1.5 text-[11px] font-semibold uppercase leading-tight tracking-wide text-white"
+                      >
+                        {h}
+                      </TableHead>
+                    ))}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -604,37 +639,45 @@ export default function CandidateFilterPage() {
                             onCheckedChange={() => toggleSelect(row.id)}
                           />
                         </TableCell>
-                        <TableCell className="text-muted-foreground text-sm">
+                        <TableCell className="text-muted-foreground">
                           {pagination.pageStart + index + 1}
                         </TableCell>
-                        <TableCell className="font-medium">{row.name}</TableCell>
-                        <TableCell>{row.course}</TableCell>
-                        <TableCell>{row.phone ?? "-"}</TableCell>
-                        <TableCell>{row.area ?? "-"}</TableCell>
-                        <TableCell>{row.city ?? "-"}</TableCell>
+                        <TableCell>
+                          <div className="font-medium">{row.name}</div>
+                          {row.phone && (
+                            <div className="text-[11px] text-muted-foreground">{row.phone}</div>
+                          )}
+                        </TableCell>
+                        <TableCell className="max-w-[120px] whitespace-normal">{row.course}</TableCell>
+                        <TableCell className="max-w-[120px] whitespace-normal">
+                          {[row.area, row.city].filter(Boolean).join(", ") || "-"}
+                        </TableCell>
                         <TableCell>{row.itExperienceYears} yrs</TableCell>
                         <TableCell>
                           {(() => {
                             const tech = getTechnicalScore(row);
                             return (
-                              <span className={`inline-flex items-center whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium ${scorePillClass(tech.pct)}`}>
+                              <span className={`inline-flex items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium ${scorePillClass(tech.pct)}`}>
                                 {tech.text}
                               </span>
                             );
                           })()}
                         </TableCell>
                         <TableCell>
-                          <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${scorePillClass(Number(row.communicationScore) * 10)}`}>
+                          <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${scorePillClass(Number(row.communicationScore) * 10)}`}>
                             {Number(row.communicationScore)}/10
                           </span>
                         </TableCell>
                         <TableCell>
                           <CourseStatusBadge status={row.completionStatus} />
                         </TableCell>
+                        <TableCell className="text-muted-foreground">
+                          {row.courseEndDate ? formatDate(row.courseEndDate) : "-"}
+                        </TableCell>
                         <TableCell>
                           <HrPortalSelect row={row} studentId={row.id} />
                         </TableCell>
-                        <TableCell className="max-w-[200px]">
+                        <TableCell className="max-w-[150px]">
                           {editingRemarkId === row.enrollmentId ? (
                             <div className="flex items-center gap-1">
                               <Input
@@ -652,7 +695,7 @@ export default function CandidateFilterPage() {
                                     setEditingRemarkId(null);
                                   }
                                 }}
-                                className="h-7 text-sm"
+                                className="h-7 text-xs"
                                 disabled={updateRemarkMutation.isPending}
                               />
                               <Button
@@ -682,7 +725,7 @@ export default function CandidateFilterPage() {
                             </div>
                           ) : (
                             <div
-                              className="group flex cursor-pointer items-center gap-1 truncate text-sm"
+                              className="group flex cursor-pointer items-center gap-1 truncate text-xs"
                               onClick={() => {
                                 setEditingRemarkId(row.enrollmentId);
                                 setEditingRemarkValue(row.remarks ?? "");
@@ -695,23 +738,42 @@ export default function CandidateFilterPage() {
                           )}
                         </TableCell>
                         <TableCell>
-                          <div className="flex gap-1.5">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 text-primary"
+                            title="View Profile"
+                            aria-label={`View profile of ${row.name}`}
+                            onClick={() => setProfileStudentId(row.id)}
+                          >
+                            <User className="h-3.5 w-3.5" />
+                          </Button>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex gap-1">
                             {row.cvUrl && (
-                              <button
-                                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-100 disabled:opacity-50"
+                              <Button
+                                variant="outline"
+                                size="icon"
+                                className="h-7 w-7 border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                                title="Download CV"
+                                aria-label={`Download CV of ${row.name}`}
                                 onClick={() => handleDownloadSingle(row.id)}
-                                disabled={downloadingCvId === row.id}
+                                loading={downloadingCvId === row.id}
                               >
-                                <Download className="h-3 w-3" />
-                                {downloadingCvId === row.id ? "Downloading..." : "Download CV"}
-                              </button>
+                                {downloadingCvId !== row.id && <Download className="h-3.5 w-3.5" />}
+                              </Button>
                             )}
-                            <button
-                              className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700 transition-colors hover:bg-blue-100"
+                            <Button
+                              variant="outline"
+                              size="icon"
+                              className="h-7 w-7 border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100"
+                              title="Send Email"
+                              aria-label={`Send email to ${row.name}`}
                               onClick={() => openEmailDialog([row.id])}
                             >
-                              <Mail className="h-3 w-3" /> Send Email
-                            </button>
+                              <Mail className="h-3.5 w-3.5" />
+                            </Button>
                           </div>
                         </TableCell>
                       </TableRow>
@@ -777,6 +839,14 @@ export default function CandidateFilterPage() {
           studentIds={excludeIds}
           onClose={() => setExcludeIds(null)}
           onExcluded={() => setSelectedIds([])}
+        />
+
+        <ProfileDialog
+          studentId={profileStudentId ?? ""}
+          open={!!profileStudentId}
+          onOpenChange={(open) => {
+            if (!open) setProfileStudentId(null);
+          }}
         />
 
         {/* Comment Dialog */}

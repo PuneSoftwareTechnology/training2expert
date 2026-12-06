@@ -29,27 +29,31 @@ import { PageTransition } from '@/components/animations/PageTransition';
 import { recruiterService } from '@/services/recruiter.service';
 import { getErrorMessage } from '@/services/api';
 import { RECRUITER_DOWNLOAD_LIMIT } from '@/constants/courses';
+import { CANDIDATE_EMAIL_SUBJECT } from '@/constants/email';
 import { formatExperience } from '@/utils/format';
 import { ProfileDialog } from './ProfileDialog';
 import type { RecruiterCandidate } from '@/types/student.types';
 import { TablePagination } from '@/components/ui/table-pagination';
 import { DEFAULT_PAGE_SIZE, usePagination } from '@/hooks/usePagination';
-import { COURSE_STATUS_FILTERS } from '@/constants/course-status';
 import { getTechnicalScore, scorePillClass } from '@/utils/technical-score';
+import { NOTICE_PERIOD_OPTIONS, formatCtc, noticePeriodLabel } from '@/constants/notice-period';
 
 const EXP_YEAR_OPTIONS = [0, 1, 2, 3, 4, 5, 6, 8, 10, 15, 20] as const;
 const TECH_SCORE_OPTIONS = [30, 40, 50, 60, 70, 80, 90] as const;
 const COMM_SCORE_OPTIONS = [3, 4, 5, 6, 7, 8, 9] as const;
+/** "Max CTC" filter choices, lakhs per annum */
+const MAX_CTC_OPTIONS = [3, 5, 8, 10, 15, 20, 30] as const;
 
 const INITIAL_FILTERS = {
   course: '',
-  courseStatus: '',
   city: '',
   area: '',
   minExperience: '',
   maxExperience: '',
   minTechnicalScore: '',
   minCommunicationScore: '',
+  maxCtc: '',
+  maxNoticeDays: '',
 };
 
 interface Props {
@@ -80,13 +84,15 @@ export function CandidateExplorer({ mode }: Props) {
     queryFn: () =>
       recruiterService.getCandidates({
         course: filters.course || undefined,
-        courseStatus: (filters.courseStatus || undefined) as 'IN_PROGRESS' | 'COMPLETED' | undefined,
         city: filters.city || undefined,
         area: filters.area || undefined,
         minExperience: filters.minExperience ? Number(filters.minExperience) : undefined,
         maxExperience: filters.maxExperience ? Number(filters.maxExperience) : undefined,
         minTechnicalScore: filters.minTechnicalScore ? Number(filters.minTechnicalScore) : undefined,
         minCommunicationScore: filters.minCommunicationScore ? Number(filters.minCommunicationScore) : undefined,
+        maxCtc: filters.maxCtc ? Number(filters.maxCtc) : undefined,
+        // "0" (Immediate) is a real choice
+        maxNoticeDays: filters.maxNoticeDays !== '' ? Number(filters.maxNoticeDays) : undefined,
         shortlistedOnly: isShortlistMode,
       }),
   });
@@ -162,14 +168,14 @@ export function CandidateExplorer({ mode }: Props) {
     setEmailMode('single');
     setEmailTargetId(candidate.id);
     setEmailTargetName(candidate.name);
-    setEmailSubject('');
+    setEmailSubject(CANDIDATE_EMAIL_SUBJECT);
     setEmailBody('');
     setEmailDialog(true);
   };
 
   const openBulkEmailDialog = () => {
     setEmailMode('bulk');
-    setEmailSubject('');
+    setEmailSubject(CANDIDATE_EMAIL_SUBJECT);
     setEmailBody('');
     setEmailDialog(true);
   };
@@ -322,7 +328,17 @@ export function CandidateExplorer({ mode }: Props) {
       cell: ({ row }) => formatExperience(row.original.itExperienceYears, row.original.itExperienceMonths),
     },
     {
-      id: 'technicalScore', header: 'Technical Score', enableSorting: false,
+      id: 'currentCtc', header: 'Current CTC', meta: { className: 'whitespace-normal leading-tight' },
+      accessorFn: (row) => row.currentCtc ?? -1,
+      cell: ({ row }) => <span className="whitespace-nowrap">{formatCtc(row.original.currentCtc)}</span>,
+    },
+    {
+      id: 'noticePeriod', header: 'Notice Period', meta: { className: 'whitespace-normal leading-tight' },
+      accessorFn: (row) => row.noticePeriodDays ?? -1,
+      cell: ({ row }) => <span className="whitespace-nowrap">{noticePeriodLabel(row.original.noticePeriodDays)}</span>,
+    },
+    {
+      id: 'technicalScore', header: 'Technical Score', enableSorting: false, meta: { className: 'whitespace-normal leading-tight' },
       cell: ({ row }) => {
         const tech = getTechnicalScore(row.original);
         return (
@@ -333,7 +349,7 @@ export function CandidateExplorer({ mode }: Props) {
       },
     },
     {
-      id: 'communicationScore', header: 'Communication Skill', enableSorting: false,
+      id: 'communicationScore', header: 'Communication Skill', enableSorting: false, meta: { className: 'whitespace-normal leading-tight' },
       cell: ({ row }) => {
         const score = Number(row.original.communicationScore);
         return (
@@ -376,15 +392,15 @@ export function CandidateExplorer({ mode }: Props) {
       cell: ({ row }) => {
         const c = row.original;
         return (
-          <div className="flex gap-2">
+          <div className="flex gap-1.5">
             {c.cvUrl && (
-              <Button variant="outline" size="sm" onClick={() => handleDownload(c.id)} disabled={isLimitReached}
-                title={isLimitReached ? 'Download limit reached' : 'Download CV'}>
-                <Download className="mr-1 h-3.5 w-3.5" /> CV
+              <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleDownload(c.id)} disabled={isLimitReached}
+                title={isLimitReached ? 'Download limit reached' : 'Download CV'} aria-label={`Download CV of ${c.name}`}>
+                <Download className="h-3.5 w-3.5" />
               </Button>
             )}
-            <Button variant="outline" size="sm" onClick={() => openEmailDialog(c)} title="Send Email">
-              <Mail className="mr-1 h-3.5 w-3.5" /> Email
+            <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => openEmailDialog(c)} title="Send Email" aria-label={`Send email to ${c.name}`}>
+              <Mail className="h-3.5 w-3.5" />
             </Button>
             {renderRowAction(c)}
           </div>
@@ -419,16 +435,6 @@ export function CandidateExplorer({ mode }: Props) {
                     <SelectContent>
                       <SelectItem value="ALL">All</SelectItem>
                       {courses.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-0.5">
-                  <Label className="text-[11px] text-muted-foreground">Course Status</Label>
-                  <Select value={filters.courseStatus || 'ALL'} onValueChange={(v) => setFilter('courseStatus', v === 'ALL' ? '' : v)}>
-                    <SelectTrigger className="h-8 w-full text-xs sm:w-32"><SelectValue placeholder="All" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="ALL">All</SelectItem>
-                      {COURSE_STATUS_FILTERS.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
@@ -489,6 +495,30 @@ export function CandidateExplorer({ mode }: Props) {
                     <SelectContent>
                       <SelectItem value="ALL">All</SelectItem>
                       {COMM_SCORE_OPTIONS.map((s) => <SelectItem key={s} value={String(s)}>{s}+/10</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-0.5">
+                  <Label className="text-[11px] text-muted-foreground">Max CTC</Label>
+                  <Select value={filters.maxCtc || 'ALL'} onValueChange={(v) => setFilter('maxCtc', v === 'ALL' ? '' : v)}>
+                    <SelectTrigger className="h-8 w-full text-xs sm:w-28"><SelectValue placeholder="All" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ALL">All</SelectItem>
+                      {MAX_CTC_OPTIONS.map((c) => <SelectItem key={c} value={String(c)}>Up to {c} LPA</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-0.5">
+                  <Label className="text-[11px] text-muted-foreground">Notice Period</Label>
+                  <Select value={filters.maxNoticeDays === '' ? 'ALL' : filters.maxNoticeDays} onValueChange={(v) => setFilter('maxNoticeDays', v === 'ALL' ? '' : v)}>
+                    <SelectTrigger className="h-8 w-full text-xs sm:w-28"><SelectValue placeholder="All" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ALL">All</SelectItem>
+                      {NOTICE_PERIOD_OPTIONS.map((o) => (
+                        <SelectItem key={o.value} value={String(o.value)}>
+                          {o.value === 0 ? 'Immediate' : `Up to ${o.label}`}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
@@ -593,13 +623,23 @@ export function CandidateExplorer({ mode }: Props) {
             <div className="hidden md:block">
               <Card>
                 <CardContent className="p-0">
-                  <DataTable columns={columns} data={candidates} pageSize={DEFAULT_PAGE_SIZE} emptyMessage={emptyMsg} headerClassName={tableHeaderClass} />
+                  <DataTable
+                    columns={columns}
+                    data={candidates}
+                    pageSize={DEFAULT_PAGE_SIZE}
+                    paginationOnTop
+                    tableClassName="text-xs"
+                    emptyMessage={emptyMsg}
+                    headerClassName={tableHeaderClass}
+                  />
                 </CardContent>
               </Card>
             </div>
 
             {/* Mobile cards */}
             <div className="space-y-2 md:hidden">
+              {/* Page / row count on top too, so it's seen without scrolling */}
+              <TablePagination {...mobilePage} compact />
               {selectableCandidates.length > 0 && (
                 <div className="flex items-center gap-2 px-1">
                   <Checkbox checked={allSelected} onCheckedChange={toggleSelectAll} aria-label="Select all" />
@@ -655,6 +695,8 @@ export function CandidateExplorer({ mode }: Props) {
                           )}
                           {c.area && <span>Area: {c.area}</span>}
                           <span>Exp: {formatExperience(c.itExperienceYears, c.itExperienceMonths)}</span>
+                          {c.currentCtc != null && <span>CTC: {formatCtc(c.currentCtc)}</span>}
+                          {c.noticePeriodDays != null && <span>Notice: {noticePeriodLabel(c.noticePeriodDays)}</span>}
                         </div>
                         <div className="mt-1 flex flex-wrap gap-1.5 text-xs">
                           <span className={`inline-flex items-center rounded-full border px-2 py-0.5 font-medium ${scorePillClass(getTechnicalScore(c).pct)}`}>

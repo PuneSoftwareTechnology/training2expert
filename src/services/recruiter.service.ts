@@ -11,6 +11,9 @@ interface CandidateFilters {
   maxExperience?: number;
   minTechnicalScore?: number;
   minCommunicationScore?: number;
+  /** Lakhs per annum */
+  maxCtc?: number;
+  maxNoticeDays?: number;
   shortlistedOnly?: boolean;
   page?: number;
   limit?: number;

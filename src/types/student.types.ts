@@ -33,6 +33,10 @@ export interface StudentProfile {
   itExperienceMonths: number;
   nonItExperienceYears: number;
   nonItExperienceMonths: number;
+  /** Working students only: lakhs per annum */
+  currentCtc?: number | null;
+  /** Working students only: 0 = immediate, 15, 30, 60, 90 */
+  noticePeriodDays?: number | null;
   approvalState: ApprovalState;
   enrollmentStatus: EnrollmentStatus;
   course?: string;
@@ -162,6 +166,8 @@ export interface RecruiterCandidate {
   area?: string;
   itExperienceYears: number;
   itExperienceMonths: number;
+  currentCtc: number | null;
+  noticePeriodDays: number | null;
   technicalMarksScored: number;
   technicalTotalMarks: number;
   /** Admin-entered technical score out of 10 (0 = not rated yet). */

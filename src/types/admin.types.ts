@@ -91,6 +91,8 @@ export interface CandidateReportRow {
   course: string;
   enrollmentId: string;
   completionStatus?: string;
+  /** Only set once the course is Completed */
+  courseEndDate?: string | null;
   city?: string;
   area?: string;
   itExperienceYears: number;
@@ -117,6 +119,9 @@ export type RecruiterHiddenReason =
 export type HrPortalFilter = "INCLUDED" | "EXCLUDED";
 
 export type CourseStatusFilter = "IN_PROGRESS" | "COMPLETED";
+
+/** CV Status filter: PRESENT = CV uploaded, MISSING = not yet. */
+export type CvStatusFilter = "PRESENT" | "MISSING";
 
 export interface FeeDueRow {
   id: string;
@@ -155,6 +160,8 @@ export interface PlacementRow {
   placementStatus: PlacementStatus;
   companyName?: string;
   contactedDate?: string;
+  /** The student has uploaded a CV */
+  hasCv: boolean;
 }
 
 export interface PlacementReportData {

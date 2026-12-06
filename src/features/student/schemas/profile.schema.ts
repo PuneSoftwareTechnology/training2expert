@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { NOTICE_PERIOD_DAYS } from '@/constants/notice-period';
 
 export const basicDetailsSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
@@ -21,7 +22,8 @@ export const educationSchema = z.object({
   })).default([]),
 });
 
-export const workExperienceSchema = z.object({
+export const workExperienceSchema = z
+  .object({
   employmentStatus: z.enum(['WORKING', 'NON_WORKING', 'FRESHER'], {
     message: 'Select your employment status',
   }),
@@ -30,7 +32,19 @@ export const workExperienceSchema = z.object({
   itExperienceMonths: z.coerce.number().min(0).max(11).default(0),
   nonItExperienceYears: z.coerce.number().min(0).max(50).default(0),
   nonItExperienceMonths: z.coerce.number().min(0).max(11).default(0),
-});
+  // Lakhs per annum; asked only while Working (NaN = left empty)
+  currentCtc: z.number().min(0, 'CTC cannot be negative').max(999, 'Enter CTC in lakhs, e.g. 4.5').optional().or(z.nan()),
+  noticePeriodDays: z.number().optional(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.employmentStatus !== 'WORKING') return;
+    if (v.currentCtc === undefined || Number.isNaN(v.currentCtc)) {
+      ctx.addIssue({ code: 'custom', path: ['currentCtc'], message: 'Enter your current CTC' });
+    }
+    if (v.noticePeriodDays === undefined || !NOTICE_PERIOD_DAYS.includes(v.noticePeriodDays)) {
+      ctx.addIssue({ code: 'custom', path: ['noticePeriodDays'], message: 'Select your notice period' });
+    }
+  });
 
 export const changePasswordSchema = z
   .object({

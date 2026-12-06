@@ -22,6 +22,7 @@ import type {
   TestAttemptResult,
   RecruiterHiddenReason,
   HrPortalFilter,
+  CvStatusFilter,
   CourseStatusFilter,
 } from "@/types/admin.types";
 import type { QrCode, Course, Assignee } from "@/types/super-admin.types";
@@ -62,6 +63,7 @@ interface CandidateFilters {
   minCommunicationRating?: number;
   courseStatus?: CourseStatusFilter;
   hrPortal?: HrPortalFilter;
+  cvStatus?: CvStatusFilter;
 }
 
 export const adminService = {
@@ -402,6 +404,7 @@ export const adminService = {
       status?: string;
       courseStatus?: CourseStatusFilter;
       hrPortal?: HrPortalFilter;
+      cvStatus?: CvStatusFilter;
     } = {},
   ) => {
     const response = await api.get("/admin/reports/placement", {

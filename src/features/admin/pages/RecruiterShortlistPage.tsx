@@ -48,6 +48,7 @@ import { FilterActions } from "@/components/ui/filter-actions";
 import { ProfileDialog } from "../components/ProfileDialog";
 
 import { adminService } from "@/services/admin.service";
+import { CANDIDATE_EMAIL_SUBJECT } from "@/constants/email";
 import { getErrorMessage } from "@/services/api";
 import { formatDate } from "@/utils/format";
 import type { RecruiterShortlist } from "@/types/admin.types";
@@ -211,7 +212,7 @@ export default function RecruiterShortlistPage() {
 
   const openEmailDialog = (ids: string[]) => {
     setEmailTargetIds(ids);
-    setEmailSubject("Regarding Your Application - Techvaa");
+    setEmailSubject(CANDIDATE_EMAIL_SUBJECT);
     setEmailBody("");
     setEmailDialog(true);
   };

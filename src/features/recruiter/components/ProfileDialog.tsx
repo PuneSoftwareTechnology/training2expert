@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/avatar";
 import { recruiterService } from "@/services/recruiter.service";
 import type { EmploymentStatus } from "@/types/common.types";
+import { formatCtc, noticePeriodLabel } from "@/constants/notice-period";
 
 interface ProfileDialogProps {
   studentId: string;
@@ -134,7 +135,15 @@ export function ProfileDialog({
                   )}
                   <ContactRow
                     icon={Briefcase}
-                    value={employmentLabel(profile.employmentStatus)}
+                    value={[
+                      employmentLabel(profile.employmentStatus),
+                      // Working students only
+                      profile.currentCtc != null && `CTC ${formatCtc(profile.currentCtc)}`,
+                      profile.noticePeriodDays != null &&
+                        `Notice: ${noticePeriodLabel(profile.noticePeriodDays)}`,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                     color="bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400"
                   />
                 </div>

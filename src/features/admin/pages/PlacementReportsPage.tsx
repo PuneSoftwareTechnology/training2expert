@@ -55,9 +55,12 @@ import { PLACEMENT_STATUSES } from "@/constants/courses";
 import { formatDate } from "@/utils/format";
 import type {
   CourseStatusFilter,
+  CvStatusFilter,
   HrPortalFilter,
   PlacementRow,
 } from "@/types/admin.types";
+import { CV_STATUS_FILTERS } from "@/constants/cv-status";
+import { DEFAULT_PAGE_SIZE } from "@/hooks/usePagination";
 import { COURSE_STATUS_FILTERS, courseStatusLabel } from "@/constants/course-status";
 import { HR_PORTAL_FILTERS, hrPortalText } from "@/constants/recruiter-visibility";
 import { CourseStatusBadge } from "@/components/ui/course-status-badge";
@@ -72,6 +75,14 @@ import {
 } from "@/constants/filter-bar";
 
 const STATUS_OPTIONS = PLACEMENT_STATUSES.map((s) => ({ ...s }));
+
+function CvStatusBadge({ hasCv }: { hasCv: boolean }) {
+  return hasCv ? (
+    <Badge variant="success">Present</Badge>
+  ) : (
+    <Badge variant="outline" className="text-muted-foreground">Missing</Badge>
+  );
+}
 
 /* ─── Contacted table columns ─── */
 const buildContactedColumns = (
@@ -116,6 +127,11 @@ const buildContactedColumns = (
         <span className="whitespace-nowrap text-muted-foreground">{v ? formatDate(v) : "-"}</span>
       );
     },
+  },
+  {
+    accessorKey: "hasCv",
+    header: "CV",
+    cell: ({ row }) => <CvStatusBadge hasCv={row.original.hasCv} />,
   },
   {
     accessorKey: "placementStatus",
@@ -187,6 +203,7 @@ const INITIAL_FILTERS = {
   status: "",
   courseStatus: "" as CourseStatusFilter | "",
   hrPortal: "" as HrPortalFilter | "",
+  cvStatus: "" as CvStatusFilter | "",
 };
 
 /** Search box: name, phone, course, company. */
@@ -234,6 +251,7 @@ export default function PlacementReportsPage() {
         status: filters.status || undefined,
         courseStatus: filters.courseStatus || undefined,
         hrPortal: filters.hrPortal || undefined,
+        cvStatus: filters.cvStatus || undefined,
       }),
   });
 
@@ -403,6 +421,7 @@ export default function PlacementReportsPage() {
       "Course",
       "Course Status",
       "Course End Date",
+      "CV",
       "Placement Status",
       "Company",
       "Contacted Date",
@@ -415,6 +434,7 @@ export default function PlacementReportsPage() {
       r.course,
       courseStatusLabel(r.completionStatus),
       r.courseEndDate ? formatDate(r.courseEndDate) : "",
+      r.hasCv ? "Present" : "Missing",
       r.placementStatus === "PLACED" ? "Placed" : "Not Placed",
       r.companyName ?? "",
       r.contactedDate ? formatDate(r.contactedDate) : "",
@@ -582,6 +602,30 @@ export default function PlacementReportsPage() {
             </Select>
           </div>
           <div className={`${FILTER_FIELD} min-w-32`}>
+            <Label className={FILTER_LABEL}>CV Status</Label>
+            <Select
+              value={filters.cvStatus || "ALL"}
+              onValueChange={(v) =>
+                setFilters((f) => ({
+                  ...f,
+                  cvStatus: v === "ALL" ? "" : (v as CvStatusFilter),
+                }))
+              }
+            >
+              <SelectTrigger size="sm" className={FILTER_TRIGGER}>
+                <SelectValue placeholder="All" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All</SelectItem>
+                {CV_STATUS_FILTERS.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className={`${FILTER_FIELD} min-w-32`}>
             <Label className={FILTER_LABEL}>Search</Label>
             <div className="relative">
               <Search className={FILTER_SEARCH_ICON} />
@@ -678,36 +722,41 @@ export default function PlacementReportsPage() {
                   </Card>
                 ) : (
                   <>
+                    {/* Page / row count on top too, so it's seen without scrolling */}
+                    <TablePagination {...notContactedPage} compact />
                     {/* Desktop table */}
                     <div className="hidden md:block">
                       <Card>
                         <CardContent className="p-0">
                           <div className="overflow-x-auto">
-                            <table className="w-full text-sm">
+                            <table className="w-full text-xs">
                               <thead>
                                 <tr className="border-b bg-orange-50/60">
-                                  <th className="w-12 px-4 py-3 text-left text-xs font-medium whitespace-nowrap text-orange-900/70">
+                                  <th className="w-12 px-2 py-2 text-left text-xs font-medium whitespace-nowrap text-orange-900/70">
                                     S.No
                                   </th>
-                                  <th className="px-4 py-3 text-left text-xs font-medium whitespace-nowrap text-orange-900/70">
+                                  <th className="px-2 py-2 text-left text-xs font-medium whitespace-nowrap text-orange-900/70">
                                     Name
                                   </th>
-                                  <th className="px-4 py-3 text-left text-xs font-medium whitespace-nowrap text-orange-900/70">
+                                  <th className="px-2 py-2 text-left text-xs font-medium whitespace-nowrap text-orange-900/70">
                                     Phone
                                   </th>
-                                  <th className="px-4 py-3 text-left text-xs font-medium whitespace-nowrap text-orange-900/70">
+                                  <th className="px-2 py-2 text-left text-xs font-medium whitespace-nowrap text-orange-900/70">
                                     Course
                                   </th>
-                                  <th className="px-4 py-3 text-left text-xs font-medium whitespace-nowrap text-orange-900/70">
+                                  <th className="px-2 py-2 text-left text-xs font-medium whitespace-nowrap text-orange-900/70">
                                     Course Status
                                   </th>
-                                  <th className="px-4 py-3 text-left text-xs font-medium whitespace-nowrap text-orange-900/70">
+                                  <th className="px-2 py-2 text-left text-xs font-medium whitespace-nowrap text-orange-900/70">
                                     Course End Date
                                   </th>
-                                  <th className="px-4 py-3 text-left text-xs font-medium whitespace-nowrap text-orange-900/70">
+                                  <th className="px-2 py-2 text-left text-xs font-medium whitespace-nowrap text-orange-900/70">
+                                    CV
+                                  </th>
+                                  <th className="px-2 py-2 text-left text-xs font-medium whitespace-nowrap text-orange-900/70">
                                     HR Portal
                                   </th>
-                                  <th className="px-4 py-3 text-right text-xs font-medium whitespace-nowrap text-orange-900/70">
+                                  <th className="px-2 py-2 text-right text-xs font-medium whitespace-nowrap text-orange-900/70">
                                     Actions
                                   </th>
                                 </tr>
@@ -721,13 +770,13 @@ export default function PlacementReportsPage() {
                                       <tr
                                         className="border-b last:border-0 hover:bg-muted/30 transition-colors"
                                       >
-                                        <td className="px-4 py-3 text-muted-foreground">
+                                        <td className="px-2 py-2 text-muted-foreground">
                                           {notContactedPage.pageStart + index + 1}
                                         </td>
-                                        <td className="px-4 py-3 font-medium">
+                                        <td className="px-2 py-2 font-medium">
                                           {row.name}
                                         </td>
-                                        <td className="px-4 py-3 text-muted-foreground">
+                                        <td className="px-2 py-2 text-muted-foreground">
                                           {row.phone ? (
                                             <span className="flex items-center gap-1.5">
                                               <Phone className="h-3.5 w-3.5 text-slate-400" />
@@ -737,7 +786,7 @@ export default function PlacementReportsPage() {
                                             "-"
                                           )}
                                         </td>
-                                        <td className="px-4 py-3">
+                                        <td className="px-2 py-2">
                                           <Badge
                                             variant="outline"
                                             className="font-normal"
@@ -745,10 +794,10 @@ export default function PlacementReportsPage() {
                                             {row.course}
                                           </Badge>
                                         </td>
-                                        <td className="px-4 py-3">
+                                        <td className="px-2 py-2">
                                           <CourseStatusBadge status={row.completionStatus} />
                                         </td>
-                                        <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
+                                        <td className="px-2 py-2 text-muted-foreground whitespace-nowrap">
                                           {row.courseEndDate ? (
                                             <span className="flex items-center gap-1.5">
                                               <CalendarDays className="h-3.5 w-3.5 text-slate-400" />
@@ -758,10 +807,13 @@ export default function PlacementReportsPage() {
                                             "-"
                                           )}
                                         </td>
-                                        <td className="px-4 py-3">
+                                        <td className="px-2 py-2">
+                                          <CvStatusBadge hasCv={row.hasCv} />
+                                        </td>
+                                        <td className="px-2 py-2">
                                           <HrPortalSelect row={row} studentId={row.studentId} />
                                         </td>
-                                        <td className="px-4 py-3">
+                                        <td className="px-2 py-2">
                                           <div className="flex items-center justify-end gap-2">
                                             <Button
                                               variant="ghost"
@@ -803,7 +855,7 @@ export default function PlacementReportsPage() {
                                           key={`${row.id}-edit`}
                                           className="border-b last:border-0 bg-orange-50/30"
                                         >
-                                          <td colSpan={8} className="px-4 py-3">
+                                          <td colSpan={9} className="px-4 py-3">
                                             <div className="flex flex-wrap items-end gap-3 rounded-lg border border-dashed border-orange-200 bg-orange-50/50 p-3">
                                               <div className="space-y-1">
                                                 <Label className="text-xs text-orange-800">
@@ -1040,6 +1092,9 @@ export default function PlacementReportsPage() {
                           <DataTable
                             columns={contactedColumns}
                             data={filteredContacted}
+                            pageSize={DEFAULT_PAGE_SIZE}
+                            paginationOnTop
+                            tableClassName="text-xs"
                             emptyMessage="No contacted students found"
                           />
                         </CardContent>

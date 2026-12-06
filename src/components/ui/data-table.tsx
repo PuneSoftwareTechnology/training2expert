@@ -43,6 +43,13 @@ interface DataTableProps<TData, TValue> {
   resetPageKey?: unknown;
   /** Smaller pagination footer (see TablePagination's compact). */
   compactPagination?: boolean;
+  /**
+   * Also show a compact page / rows bar above the table, so a long page
+   * doesn't hide that there are more rows until you scroll to the bottom.
+   */
+  paginationOnTop?: boolean;
+  /** Extra classes for the table (e.g. "text-xs" for dense reports). */
+  tableClassName?: string;
 }
 
 function DataTableInner<TData, TValue>({
@@ -55,6 +62,8 @@ function DataTableInner<TData, TValue>({
   headerClassName,
   resetPageKey,
   compactPagination = false,
+  paginationOnTop = false,
+  tableClassName,
 }: DataTableProps<TData, TValue>) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
@@ -101,9 +110,27 @@ function DataTableInner<TData, TValue>({
     }
   }, [searchKey, searchValue, table]);
 
+  const paginationProps = {
+    page: pageIndex,
+    pageCount,
+    total: table.getFilteredRowModel().rows.length,
+    canPrev: table.getCanPreviousPage(),
+    canNext: table.getCanNextPage(),
+    prev: () => table.previousPage(),
+    next: () => table.nextPage(),
+    pageSize: pageSizeChoice,
+    setPageSize: (choice: PageSizeChoice) => {
+      setPageSizeChoice(choice);
+      setPageIndex(0);
+    },
+  };
+
   return (
     <div className={compactPagination ? "space-y-1" : "space-y-2"}>
-      <Table>
+      {paginationOnTop && (
+        <TablePagination {...paginationProps} compact className="px-2 pt-1" />
+      )}
+      <Table className={tableClassName}>
         <TableHeader>
           {table.getHeaderGroups().map((headerGroup) => (
             <TableRow
@@ -165,18 +192,7 @@ function DataTableInner<TData, TValue>({
       </Table>
 
       <TablePagination
-        page={pageIndex}
-        pageCount={pageCount}
-        total={table.getFilteredRowModel().rows.length}
-        canPrev={table.getCanPreviousPage()}
-        canNext={table.getCanNextPage()}
-        prev={() => table.previousPage()}
-        next={() => table.nextPage()}
-        pageSize={pageSizeChoice}
-        setPageSize={(choice) => {
-          setPageSizeChoice(choice);
-          setPageIndex(0);
-        }}
+        {...paginationProps}
         compact={compactPagination}
         className={compactPagination ? "px-2 py-1" : undefined}
       />

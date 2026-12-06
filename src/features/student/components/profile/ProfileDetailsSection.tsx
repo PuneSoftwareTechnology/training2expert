@@ -68,6 +68,11 @@ import { getErrorMessage } from "@/services/api";
 import { EMPLOYMENT_STATUSES } from "@/constants/courses";
 import { fadeUp } from "./shared";
 import type { StudentProfile } from "@/types/student.types";
+import {
+  NOTICE_PERIOD_OPTIONS,
+  formatCtc,
+  noticePeriodLabel,
+} from "@/constants/notice-period";
 
 interface ProfileDetailsSectionProps {
   profile: StudentProfile;
@@ -81,6 +86,8 @@ const WORK_FIELDS = [
   "itExperienceMonths",
   "nonItExperienceYears",
   "nonItExperienceMonths",
+  "currentCtc",
+  "noticePeriodDays",
 ] as const;
 
 // Shown in the "Please fix before saving: …" toast
@@ -98,6 +105,8 @@ const FIELD_LABELS: Record<
   itExperienceMonths: "IT Experience (months)",
   nonItExperienceYears: "Non-IT Experience (years)",
   nonItExperienceMonths: "Non-IT Experience (months)",
+  currentCtc: "Current CTC",
+  noticePeriodDays: "Notice Period",
 };
 
 /* ─── Small reusable pieces ──────────────────────────────────── */
@@ -184,6 +193,8 @@ export default function ProfileDetailsSection({
       itExperienceMonths: profile.itExperienceMonths ?? 0,
       nonItExperienceYears: profile.nonItExperienceYears ?? 0,
       nonItExperienceMonths: profile.nonItExperienceMonths ?? 0,
+      currentCtc: profile.currentCtc ?? undefined,
+      noticePeriodDays: profile.noticePeriodDays ?? undefined,
     },
   });
 
@@ -263,6 +274,11 @@ export default function ProfileDetailsSection({
       itExperienceMonths: toNum(work.itExperienceMonths) ?? 0,
       nonItExperienceYears: toNum(work.nonItExperienceYears) ?? 0,
       nonItExperienceMonths: toNum(work.nonItExperienceMonths) ?? 0,
+      // The backend clears both when the status isn't Working
+      ...(work.employmentStatus === "WORKING" && {
+        currentCtc: toNum(work.currentCtc),
+        noticePeriodDays: work.noticePeriodDays,
+      }),
     };
 
     Object.keys(payload).forEach((key) => {
@@ -490,16 +506,18 @@ export default function ProfileDetailsSection({
                 <h1 className="inline-block rounded-full bg-slate-800/80 px-4  text-xl font-bold text-white sm:text-2xl">
                   {profile.name || "Student"}
                 </h1>
-                <div className="mt-1 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm text-muted-foreground sm:justify-start">
+                {/* Solid chips: this row can sit on the banner's edge, where
+                    plain grey text was unreadable */}
+                <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-sm sm:justify-start">
                   {profile.email && (
-                    <span className="flex items-center gap-1.5">
-                      <Mail className="h-3.5 w-3.5" />
-                      {profile.email}
+                    <span className="flex min-w-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-0.5 font-medium text-slate-700 shadow-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                      <Mail className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                      <span className="break-all">{profile.email}</span>
                     </span>
                   )}
                   {profile.phone && (
-                    <span className="flex items-center gap-1.5">
-                      <Phone className="h-3.5 w-3.5" />
+                    <span className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-0.5 font-medium text-slate-700 shadow-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                      <Phone className="h-3.5 w-3.5 shrink-0 text-slate-500" />
                       {profile.phone}
                     </span>
                   )}
@@ -1043,6 +1061,11 @@ export default function ProfileDetailsSection({
                       if (val !== "NON_WORKING") {
                         workForm.setValue("lastWorkedYear", undefined);
                       }
+                      if (val !== "WORKING") {
+                        workForm.setValue("currentCtc", undefined);
+                        workForm.setValue("noticePeriodDays", undefined);
+                        workForm.clearErrors(["currentCtc", "noticePeriodDays"]);
+                      }
                     }}
                   >
                     <SelectTrigger
@@ -1084,6 +1107,74 @@ export default function ProfileDetailsSection({
                     </p>
                   )}
                 </div>
+                )}
+                {workForm.watch("employmentStatus") === "WORKING" && (
+                  <div className="flex gap-2">
+                    <div className="flex-1 space-y-1.5">
+                      <Label htmlFor="currentCtc" className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                        Current CTC
+                      </Label>
+                      <div className="relative">
+                        <Input
+                          id="currentCtc"
+                          type="number"
+                          step="0.1"
+                          min="0"
+                          inputMode="decimal"
+                          className="h-9 rounded-lg pr-10"
+                          {...workForm.register("currentCtc", {
+                            valueAsNumber: true,
+                          })}
+                          placeholder="4.5"
+                          aria-invalid={!!workForm.formState.errors.currentCtc}
+                        />
+                        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground">
+                          LPA
+                        </span>
+                      </div>
+                      {workForm.formState.errors.currentCtc && (
+                        <p className="text-xs text-destructive">
+                          {workForm.formState.errors.currentCtc.message}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex-1 space-y-1.5">
+                      <Label className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                        Notice Period
+                      </Label>
+                      <Select
+                        value={
+                          workForm.watch("noticePeriodDays") === undefined
+                            ? ""
+                            : String(workForm.watch("noticePeriodDays"))
+                        }
+                        onValueChange={(val) =>
+                          workForm.setValue("noticePeriodDays", Number(val), {
+                            shouldValidate: true,
+                          })
+                        }
+                      >
+                        <SelectTrigger
+                          className="h-9 w-full rounded-lg"
+                          aria-invalid={!!workForm.formState.errors.noticePeriodDays}
+                        >
+                          <SelectValue placeholder="Select" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {NOTICE_PERIOD_OPTIONS.map((o) => (
+                            <SelectItem key={o.value} value={String(o.value)}>
+                              {o.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {workForm.formState.errors.noticePeriodDays && (
+                        <p className="text-xs text-destructive">
+                          {workForm.formState.errors.noticePeriodDays.message}
+                        </p>
+                      )}
+                    </div>
+                  </div>
                 )}
                 <div className="space-y-1.5">
                   <Label className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
@@ -1171,6 +1262,15 @@ export default function ProfileDetailsSection({
                       : "—"
                   }
                 />
+                )}
+                {profile.employmentStatus === "WORKING" && (
+                  <>
+                    <InfoItem label="Current CTC" value={formatCtc(profile.currentCtc)} />
+                    <InfoItem
+                      label="Notice Period"
+                      value={noticePeriodLabel(profile.noticePeriodDays)}
+                    />
+                  </>
                 )}
                 <InfoItem
                   label="IT Experience"
