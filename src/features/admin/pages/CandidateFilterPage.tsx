@@ -377,10 +377,12 @@ export default function CandidateFilterPage() {
             />
           </div>
 
-          <Card className="border-emerald-200/60 bg-gradient-to-r from-emerald-100 to-green-100">
-            <CardContent className="pt-4">
+          <Card className="border-emerald-200/60 bg-gradient-to-r from-emerald-100 to-green-100 py-3">
+            {/* Nine filters on one row at desktop width (smaller minimums, short
+                labels); the row still wraps when the window is narrower */}
+            <CardContent className="px-4">
               <div className={FILTER_BAR}>
-                <div className={`${FILTER_FIELD} min-w-32`}>
+                <div className={`${FILTER_FIELD} min-w-24`}>
                   <Label className={FILTER_LABEL}>Course</Label>
                   <Select value={course} onValueChange={setCourse}>
                     <SelectTrigger size="sm" className={FILTER_TRIGGER}>
@@ -396,7 +398,7 @@ export default function CandidateFilterPage() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className={`${FILTER_FIELD} min-w-32`}>
+                <div className={`${FILTER_FIELD} min-w-24`}>
                   <Label className={FILTER_LABEL}>City</Label>
                   <Select value={city} onValueChange={setCity}>
                     <SelectTrigger size="sm" className={FILTER_TRIGGER}>
@@ -412,7 +414,7 @@ export default function CandidateFilterPage() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className={`${FILTER_FIELD} min-w-32`}>
+                <div className={`${FILTER_FIELD} min-w-24`}>
                   <Label className={FILTER_LABEL}>Min IT Exp</Label>
                   <Select
                     value={expRange || "ALL"}
@@ -431,29 +433,31 @@ export default function CandidateFilterPage() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className={`${FILTER_FIELD} min-w-32`}>
-                  <Label className={FILTER_LABEL}>Min Tech Rating</Label>
+                <div className={`${FILTER_FIELD} min-w-20`}>
+                  <Label className={FILTER_LABEL}>Min Tech</Label>
                   <Input
                     type="number"
                     value={minTech}
                     onChange={(e) => setMinTech(e.target.value)}
                     className={FILTER_INPUT}
+                    placeholder="1-10"
                     min="1"
                     max="10"
                   />
                 </div>
-                <div className={`${FILTER_FIELD} min-w-32`}>
-                  <Label className={FILTER_LABEL}>Min Comm Rating</Label>
+                <div className={`${FILTER_FIELD} min-w-20`}>
+                  <Label className={FILTER_LABEL}>Min Comm</Label>
                   <Input
                     type="number"
                     value={minComm}
                     onChange={(e) => setMinComm(e.target.value)}
                     className={FILTER_INPUT}
+                    placeholder="1-10"
                     min="1"
                     max="10"
                   />
                 </div>
-                <div className={`${FILTER_FIELD} min-w-32`}>
+                <div className={`${FILTER_FIELD} min-w-24`}>
                   <Label className={FILTER_LABEL}>Course Status</Label>
                   <Select
                     value={courseStatus || "ALL"}
@@ -474,7 +478,7 @@ export default function CandidateFilterPage() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className={`${FILTER_FIELD} min-w-32`}>
+                <div className={`${FILTER_FIELD} min-w-24`}>
                   <Label className={FILTER_LABEL}>HR Portal</Label>
                   <Select
                     value={hrPortal || "ALL"}
@@ -495,7 +499,7 @@ export default function CandidateFilterPage() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className={`${FILTER_FIELD} min-w-32`}>
+                <div className={`${FILTER_FIELD} min-w-24`}>
                   <Label className={FILTER_LABEL}>CV Status</Label>
                   <Select
                     value={cvStatus || "ALL"}
@@ -516,7 +520,7 @@ export default function CandidateFilterPage() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className={`${FILTER_FIELD} min-w-32`}>
+                <div className={`${FILTER_FIELD} min-w-36`}>
                   <Label className={FILTER_LABEL}>Search</Label>
                   <div className="relative">
                     <Search className={FILTER_SEARCH_ICON} />
